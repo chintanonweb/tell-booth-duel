@@ -741,7 +741,7 @@ input {
     100vw - clamp(14px, 2vw, 28px) - clamp(300px, 33vw, 440px) + 4px + clamp(11px, 1.15vw, 17px) + clamp(56px, 6vw, 88px) * 0.272
   );
   --pd-fly-y: clamp(118px, 17.5vh, 176px);
-  --pd-fly-lift: clamp(36px, 5.4vh, 50px);
+  --pd-fly-lift: clamp(112px, 16vh, 148px);
   --pd-fly-start-y: calc(
     100dvh - var(--pd-band-bottom) - var(--pd-band-h) - 6px - var(--pd-fighter) * 0.44 - var(--pd-fly-lift)
   );
@@ -2684,7 +2684,7 @@ input {
   z-index: 1;
   width: clamp(680px, 74vw, 1140px);
   aspect-ratio: 1;
-  right: calc(var(--pd-cele-pad) + var(--pd-cele-win) / 2 - clamp(340px, 37vw, 570px));
+  left: calc(var(--pd-cele-pad) + var(--pd-cele-win) / 2 - clamp(340px, 37vw, 570px));
   top: calc(100% - var(--pd-cele-bottom) - var(--pd-cele-win) / 2 - clamp(340px, 37vw, 570px));
   border-radius: 50%;
   background:
@@ -2697,8 +2697,8 @@ input {
 }
 
 .pd-celebrate--p2 .pd-celebrate__rays {
-  right: auto;
-  left: calc(var(--pd-cele-pad) + var(--pd-cele-win) / 2 - clamp(340px, 37vw, 570px));
+  right: calc(var(--pd-cele-pad) + var(--pd-cele-win) / 2 - clamp(340px, 37vw, 570px));
+  left: auto;
 }
 
 .pd-celebrate--draw .pd-celebrate__rays {
@@ -2794,7 +2794,7 @@ input {
 }
 
 .pd-celebrate__winner {
-  right: var(--pd-cele-pad);
+  left: var(--pd-cele-pad);
   bottom: var(--pd-cele-bottom);
   width: var(--pd-cele-win);
   z-index: 3;
@@ -2802,7 +2802,7 @@ input {
 }
 
 .pd-celebrate__loser {
-  left: clamp(8px, 2.6vw, 48px);
+  right: clamp(8px, 2.6vw, 48px);
   bottom: clamp(10px, 2.4vh, 28px);
   width: var(--pd-cele-lose);
   z-index: 2;
@@ -2811,13 +2811,13 @@ input {
 }
 
 .pd-celebrate--p2 .pd-celebrate__winner {
-  right: auto;
-  left: var(--pd-cele-pad);
+  left: auto;
+  right: var(--pd-cele-pad);
 }
 
 .pd-celebrate--p2 .pd-celebrate__loser {
-  left: auto;
-  right: clamp(8px, 2.6vw, 48px);
+  right: auto;
+  left: clamp(8px, 2.6vw, 48px);
 }
 
 .pd-celebrate__winner .pd-fighter,
