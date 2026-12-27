@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import { createMatch, duelConfig, selectAction, stepMatch, timeLeftMs } from '../game/engine';
-import { keyToAction } from '../game/rules';
+import { keyToAction, roundOutcomeText } from '../game/rules';
 import type { Action, MatchState } from '../game/types';
+import {
+  FIGHTERS,
+  armedForPlaque,
+  getArmedTokens,
+  getRevealPlan,
+  revealAnnouncement,
+  type FighterPose,
+} from '../game/duel-presentation';
 import { buildLiveMatch, LIVE_HEARTBEAT_MS, type LiveBus } from '../live/bus';
 import type { BoothStore } from '../store/idb';
 import { recordDuel } from '../store/booth';
 import { initialsOr, sanitizeName, type Crown, type Settings } from '../store/types';
-import { ActionPad, Arena, PlayerPanel, type PanelStatus } from '../components/game-ui';
-import { ActionIcon, BackIcon, CheckIcon, CrownIcon, TrophyIcon } from '../components/icons';
+import { Fighter } from '../components/duel-fighters';
+import { DuelBand, DuelIntro, DuelTopbar, ImpactSpark, Plaque, SkyLayer, type PlaqueStatus } from '../components/duel-paper';
+import { CheckIcon, CrownIcon, TrophyIcon } from '../components/icons';
 import { cn, formatClock, formatSecs, isTypingTarget } from '../lib/misc';
 import { sfx } from '../audio/sfx';
 
@@ -25,8 +33,6 @@ export interface DuelScreenProps {
 }
 
 const INTRO_MS = 1400;
-const P1_HINTS: Record<Action, string> = { STRIKE: 'A', CHARGE: 'S', GUARD: 'D' };
-const P2_HINTS: Record<Action, string> = { STRIKE: 'J', CHARGE: 'K', GUARD: 'L' };
 
 export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, onExit }: DuelScreenProps) {
   const settingsRef = useRef(settings);
@@ -70,7 +76,7 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
     if (!startedRef.current || cur.phase !== 'choose') return;
     if (cur.choices[player] === action) return;
     sfx.unlock();
-    sfx.play('tick');
+    // No pick-specific sound, highlight or animation: the UI only shows the generic LOCKED state.
     setState((prev) => selectAction(prev, player, action));
   }, []);
 
@@ -151,29 +157,34 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
   /* --------------------------------- view --------------------------------- */
   if (state.phase === 'ended') {
     return (
-      <div className="game-shell">
-        <DuelResult
-          key={nonce}
-          state={state}
-          store={store}
-          bus={bus}
-          crown={crown}
-          settings={settings}
-          refreshData={refreshData}
-          onRematch={startRematch}
-          onMenu={onMenu}
-          onAttract={onExit}
-        />
-      </div>
+      <DuelResult
+        key={nonce}
+        state={state}
+        store={store}
+        bus={bus}
+        crown={crown}
+        settings={settings}
+        refreshData={refreshData}
+        onRematch={startRematch}
+        onMenu={onMenu}
+        onAttract={onExit}
+      />
     );
   }
 
   const remaining = timeLeftMs(state);
   const lowTime = !state.sudden && remaining <= 10_000;
-  const phaseLabel =
-    state.phase === 'locked' ? 'LOCKED' : state.phase === 'reveal' ? 'REVEAL' : state.sudden ? 'SUDDEN DEATH' : 'CHOOSE';
+  const phaseLabel = !started
+    ? 'GET READY'
+    : state.phase === 'locked'
+      ? 'LOCKED'
+      : state.phase === 'reveal'
+        ? 'REVEAL'
+        : state.sudden
+          ? 'SUDDEN DEATH'
+          : 'CHOOSE';
 
-  const statusFor = (player: 0 | 1): PanelStatus => {
+  const statusFor = (player: 0 | 1): PlaqueStatus => {
     if (!started) return 'waiting';
     if (state.phase === 'choose') return state.choices[player] !== null ? 'locked' : 'choose';
     if (state.phase === 'locked') return 'locked';
@@ -181,129 +192,117 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
     return 'waiting';
   };
 
-  const lastActions = (player: 0 | 1): Array<Action | null> =>
-    state.history.slice(-3).map((r) => (player === 0 ? r.p1 : r.p2));
+  const plan = getRevealPlan(state);
+  const tokens = getArmedTokens(state);
+  const poses: [FighterPose, FighterPose] = !started
+    ? ['idle', 'idle']
+    : state.phase === 'locked'
+      ? ['locked', 'locked']
+      : state.phase === 'reveal' && plan.active
+        ? plan.pose
+        : ['idle', 'idle'];
+  const stance = state.phase === 'reveal' && plan.active ? plan.stance : null;
+  const outcome = state.phase === 'reveal' && state.lastOutcome ? state.lastOutcome : null;
 
+  const timeline = state.phase === 'reveal' ? state.config.revealMs - state.revealLeftMs : 0;
   let announcement = '';
   if (started && state.phase === 'choose' && state.choices[0] !== null && state.choices[1] !== null) {
     announcement = 'Both players locked in.';
   } else if (state.phase === 'locked') {
     announcement = 'Both players locked in. Revealing.';
-  } else if (state.phase === 'reveal' && state.lastOutcome) {
-    const o = state.lastOutcome;
-    announcement = `${o.p1} versus ${o.p2}. ${o.outcome === 'WIN' ? (o.winner === 1 ? 'Player 1 wins the round.' : 'Player 2 wins the round.') : o.outcome === 'TELL' ? (o.winner === 1 ? 'Tell! Player 1 repeated and scored two.' : 'Tell! Player 2 repeated and scored two.') : o.outcome === 'READ' ? (o.winner === 1 ? 'Read! Player 1 caught the repeat for two.' : 'Read! Player 2 caught the repeat for two.') : 'Clash. No points.'} Score: Player 1 ${state.scores[0]}, Player 2 ${state.scores[1]}.`;
+  } else if (state.phase === 'reveal' && plan.active) {
+    announcement = revealAnnouncement(plan, state, [FIGHTERS[0].name, FIGHTERS[1].name]);
   }
 
-  return (
-    <div className="game-shell select-none">
-      <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[1500px] flex-1 flex-col px-3 py-3 sm:px-5 sm:py-4 lg:px-8">
-        {/* top bar */}
-        <header className="grid grid-cols-3 items-center gap-2">
-          <div className="flex items-center gap-2 justify-self-start">
-            <button type="button" className="icon-btn !h-10 !w-10" onClick={onMenu} aria-label="Leave duel and return to mode select" data-testid="duel-exit">
-              <BackIcon className="h-5 w-5" />
-            </button>
-            <span className="hidden text-sm font-bold tracking-wide sm:inline">
-              TELL <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-fog">DUEL</span>
-            </span>
-          </div>
-          <div className="flex items-center justify-center gap-2 justify-self-center" data-testid="duel-clock">
-            <span className={cn('badge', state.sudden && 'badge-gold')} data-testid="phase-pill">
-              {phaseLabel}
-            </span>
-            <span
-              className={cn('font-mono text-2xl font-bold tabular sm:text-3xl', lowTime ? 'anim-pulse-soft text-rose' : 'text-white')}
-              data-testid="timer"
-              aria-label={state.sudden ? 'Sudden death' : `${Math.ceil(remaining / 1000)} seconds left`}
-            >
-              {state.sudden ? 'SD' : formatClock(remaining)}
-            </span>
-          </div>
-          <div className="justify-self-end text-right">
-            <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-fog uppercase sm:text-xs">Round {state.round}</p>
-            <p className="hidden text-[11px] text-fog sm:block">First to {state.config.target}</p>
-          </div>
-        </header>
+  const arenaTestId = !started
+    ? undefined
+    : state.phase === 'choose'
+      ? 'arena-choose'
+      : state.phase === 'locked'
+        ? 'arena-locked'
+        : 'arena-reveal';
 
-        {/* score panels */}
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-4">
-          <PlayerPanel
-            side="left"
-            label="PLAYER 1"
-            tagline="A · S · D"
-            tone="p1"
+  return (
+    <div
+      className="pd-screen"
+      data-phase={state.phase}
+      data-started={started ? 'true' : 'false'}
+      data-outcome={state.phase === 'reveal' && plan.outcome ? plan.outcome : undefined}
+      data-flash={state.phase === 'reveal' ? plan.flash : 'none'}
+      data-shake={state.phase === 'reveal' && plan.shake ? 'true' : 'false'}
+      data-testid="paper-duel"
+    >
+      <div className="pd-world">
+        <SkyLayer />
+        <div className="pd-burst pd-burst--read" aria-hidden="true" />
+        <div className="pd-burst pd-burst--tell" aria-hidden="true" />
+
+        <DuelTopbar
+          phaseLabel={phaseLabel}
+          timerText={state.sudden ? 'SD' : formatClock(remaining)}
+          timerAria={state.sudden ? 'Sudden death' : `${Math.ceil(remaining / 1000)} seconds left`}
+          lowTime={lowTime}
+          round={state.round}
+          target={state.config.target}
+          onMenu={onMenu}
+        />
+
+        <div className="pd-hud">
+          <Plaque
+            player={0}
             score={state.scores[0]}
             target={state.config.target}
-            armed={state.armed[0]}
+            armed={armedForPlaque(tokens, 0)}
             status={statusFor(0)}
-            lastActions={lastActions(0)}
           />
-          <PlayerPanel
-            side="right"
-            label="PLAYER 2"
-            tagline="J · K · L"
-            tone="p2"
+          <Plaque
+            player={1}
             score={state.scores[1]}
             target={state.config.target}
-            armed={state.armed[1]}
+            armed={armedForPlaque(tokens, 1)}
             status={statusFor(1)}
-            lastActions={lastActions(1)}
           />
         </div>
 
-        {/* arena */}
-        <div className="relative mt-1 flex flex-1 flex-col justify-center sm:mt-2">
-          {!started ? (
-            <div className="anim-fade-up flex flex-1 flex-col items-center justify-center px-3 py-6 text-center" data-testid="duel-intro">
-              <p className="kicker">Duel · two players · one keyboard</p>
-              <h2 className="mt-2 text-[clamp(2.2rem,6vw,4.6rem)] leading-none font-bold tracking-tight">FIRST TO {state.config.target}</h2>
-              <p className="mt-3 max-w-xl text-base text-slate-300 sm:text-lg">
-                Pick in secret. Win the reveal. Repeat your winning move and it&rsquo;s worth <strong className="text-gold">double</strong> — unless your rival reads you.
-              </p>
-              <div className="mt-6 grid w-full max-w-xl grid-cols-2 gap-3 text-left">
-                <div className="glass-line rounded-2xl px-4 py-3">
-                  <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-p1 uppercase">Player 1</p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-200">
-                    <span className="inline-flex items-center gap-1"><ActionIcon action="STRIKE" className="h-4 w-4 text-strike" /><Key>A</Key></span>
-                    <span className="inline-flex items-center gap-1"><ActionIcon action="CHARGE" className="h-4 w-4 text-charge" /><Key>S</Key></span>
-                    <span className="inline-flex items-center gap-1"><ActionIcon action="GUARD" className="h-4 w-4 text-guard" /><Key>D</Key></span>
-                  </div>
-                </div>
-                <div className="glass-line rounded-2xl px-4 py-3">
-                  <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-p2 uppercase">Player 2</p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-200">
-                    <span className="inline-flex items-center gap-1"><ActionIcon action="STRIKE" className="h-4 w-4 text-strike" /><Key>J</Key></span>
-                    <span className="inline-flex items-center gap-1"><ActionIcon action="CHARGE" className="h-4 w-4 text-charge" /><Key>K</Key></span>
-                    <span className="inline-flex items-center gap-1"><ActionIcon action="GUARD" className="h-4 w-4 text-guard" /><Key>L</Key></span>
-                  </div>
-                </div>
-              </div>
-              <p className="anim-pulse-soft mt-5 font-mono text-xs font-bold tracking-[0.22em] text-fog uppercase">Get ready…</p>
-            </div>
-          ) : (
-            <Arena state={state} p1Label="PLAYER 1" p2Label="PLAYER 2" />
-          )}
-        </div>
+        <main className="pd-stage">
+          <div
+            className="pd-arena"
+            data-testid={arenaTestId}
+            data-outcome={state.phase === 'reveal' && plan.outcome ? plan.outcome : undefined}
+            data-timeline={state.phase === 'reveal' ? Math.max(0, Math.round(timeline)) : undefined}
+            data-frozen={state.phase === 'reveal' && plan.frozen ? 'true' : undefined}
+          >
+            <Fighter
+              side="p1"
+              pose={poses[0]}
+              stance={stance}
+              tokens={tokens.filter((t) => t.player === 0)}
+              testId="fighter-p1"
+            />
+            <Fighter
+              side="p2"
+              pose={poses[1]}
+              stance={stance}
+              tokens={tokens.filter((t) => t.player === 1)}
+              testId="fighter-p2"
+            />
+            {state.phase === 'reveal' && plan.active && plan.impactSpark ? <ImpactSpark kind="hit" /> : null}
+            {state.phase === 'reveal' && plan.active && plan.clashSpark ? <ImpactSpark kind="clash" /> : null}
+            {state.phase === 'reveal' && plan.active && outcome ? (
+              <>
+                <p className="sr-only" role="status" aria-live="polite" data-testid="callout">
+                  {roundOutcomeText(outcome.outcome, outcome.winner, outcome.points[0] + outcome.points[1])}
+                </p>
+                <p className="sr-only" data-testid="reveal-relation">
+                  {plan.relation}
+                </p>
+              </>
+            ) : null}
+          </div>
+          {!started ? <DuelIntro target={state.config.target} /> : null}
+        </main>
 
-        {/* touch / click pads */}
-        <div className="mt-2 grid grid-cols-2 gap-2.5 sm:gap-6">
-          <ActionPad
-            ownerLabel="Player 1"
-            tone="p1"
-            hints={P1_HINTS}
-            onPick={(a) => chooseAction(0, a)}
-            disabled={!started || state.phase !== 'choose'}
-            prefix="p1"
-          />
-          <ActionPad
-            ownerLabel="Player 2"
-            tone="p2"
-            hints={P2_HINTS}
-            onPick={(a) => chooseAction(1, a)}
-            disabled={!started || state.phase !== 'choose'}
-            prefix="p2"
-          />
-        </div>
+        <DuelBand started={started} phase={state.phase} plan={plan} onPick={chooseAction} />
 
         <p className="sr-only" aria-live="assertive" data-testid="duel-announcer">
           {announcement}
@@ -311,10 +310,6 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
       </div>
     </div>
   );
-}
-
-function Key({ children }: { children: ReactNode }) {
-  return <kbd className="keycap !h-6 !min-w-6 !px-1.5 !text-[11px]">{children}</kbd>;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -436,133 +431,165 @@ function DuelResult({ state, store, bus, crown, settings, refreshData, onRematch
   }, [handleSave]);
 
   const title = isDraw ? 'DRAW' : winnerSide === 1 ? 'PLAYER 1 TAKES IT' : 'PLAYER 2 TAKES IT';
-  const toneText = isDraw ? 'text-gold' : winnerSide === 1 ? 'text-p1' : 'text-p2';
+  const winnerFighter = isDraw ? null : FIGHTERS[(winnerSide - 1) as 0 | 1];
+  const p1Pose: FighterPose = isDraw ? 'hit' : winnerSide === 1 ? 'win' : 'lost';
+  const p2Pose: FighterPose = isDraw ? 'hit' : winnerSide === 2 ? 'win' : 'lost';
+  const p1Label = isDraw ? 'Nimbus, dizzy after a drawn duel' : winnerSide === 1 ? 'Nimbus wins the match' : 'Nimbus lost the match';
+  const p2Label = isDraw ? 'Ember, dizzy after a drawn duel' : winnerSide === 2 ? 'Ember wins the match' : 'Ember lost the match';
+  const tone = isDraw ? 'is-draw' : winnerSide === 1 ? 'is-p1' : 'is-p2';
 
   return (
     <div
-      className="relative z-10 mx-auto flex min-h-dvh w-full max-w-4xl flex-col justify-center px-4 py-6 sm:px-6"
+      className="pd-screen pd-result"
+      data-outcome={isDraw ? 'DRAW' : winnerSide === 1 ? 'P1' : 'P2'}
       onPointerDown={armIdle}
       onKeyDown={armIdle}
       data-testid="duel-result"
     >
-      <div className="panel anim-fade-up rounded-[2rem] p-5 sm:p-8">
-        <div className="text-center">
-          <p className="kicker">Duel complete · {state.history.length} rounds · {formatSecs(state.elapsedMs)}</p>
-          <h1 className={cn('mt-2 text-[clamp(2rem,6vw,4rem)] leading-none font-bold tracking-tight', toneText)} data-testid="result-title">
-            {title}
-          </h1>
-          <div className="mt-4 flex items-center justify-center gap-4 font-mono">
-            <span className="text-right">
-              <span className="block text-[10px] font-bold tracking-[0.2em] text-p1 uppercase">Player 1</span>
-              <span className="text-5xl font-bold tabular text-p1 sm:text-6xl" data-testid="result-score-p1">{state.scores[0]}</span>
-            </span>
-            <span className="pt-4 text-2xl text-fog">—</span>
-            <span className="text-left">
-              <span className="block text-[10px] font-bold tracking-[0.2em] text-p2 uppercase">Player 2</span>
-              <span className="text-5xl font-bold tabular text-p2 sm:text-6xl" data-testid="result-score-p2">{state.scores[1]}</span>
-            </span>
+      <div className="pd-world">
+        <SkyLayer />
+        <div className="pd-result__fighters">
+          <div className="pd-result__fighter pd-result__fighter--left">
+            <Fighter side="p1" pose={p1Pose} label={p1Label} />
           </div>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <span className="badge badge-gold">Tells landed · {tells}</span>
-            <span className="badge">Reads · {reads}</span>
-            <span className="badge">Clashes · {clashes}</span>
-            {isDraw ? <span className="badge">No change to the Crown</span> : null}
+          <div className="pd-result__fighter pd-result__fighter--right">
+            <Fighter side="p2" pose={p2Pose} label={p2Label} />
           </div>
         </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleSave('rematch');
-          }}
-          className="mt-6"
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.16em] text-gold uppercase">
-                {isDraw ? 'Duelist A initials (optional)' : 'Winner initials (optional)'}
-              </span>
-              <input
-                ref={winnerInputRef}
-                className="field !text-2xl !font-bold"
-                value={winnerName}
-                onChange={(e) => setWinnerName(sanitizeName(e.target.value, 3))}
-                placeholder={isDraw ? 'YOU' : defaultWinner}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                inputMode="text"
-                aria-label="Winner initials, up to three characters"
-                data-testid="input-winner"
-                disabled={saving}
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.16em] text-fog uppercase">
-                {isDraw ? 'Duelist B initials (optional)' : 'Rival initials (optional)'}
-              </span>
-              <input
-                className="field !text-2xl !font-bold"
-                value={loserName}
-                onChange={(e) => setLoserName(sanitizeName(e.target.value, 3))}
-                placeholder={isDraw ? 'RIVAL' : defaultLoser}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                inputMode="text"
-                aria-label="Rival initials, up to three characters"
-                data-testid="input-loser"
-                disabled={saving}
-              />
-            </label>
-          </div>
-          <p className="mt-2 text-center text-xs text-fog">
-            Initials only — stored on this device. Leave blank to use {isDraw ? 'no names' : `${defaultWinner} / ${defaultLoser}`}.
+        <main className="pd-result__main">
+          <p className="pd-result__kicker">
+            Duel complete · {state.history.length} {state.history.length === 1 ? 'round' : 'rounds'} · {formatSecs(state.elapsedMs)}
           </p>
-
-          {error ? (
-            <p className="mt-3 rounded-xl border border-rose/40 bg-rose/10 px-3 py-2 text-center text-sm text-rose" role="alert" data-testid="result-error">
-              {error}
+          <section className={cn('pd-result__panel anim-fade-up', tone)}>
+            <h1 className={cn('pd-result__title', tone)} data-testid="result-title">
+              {title}
+            </h1>
+            <p className={cn('pd-result__sub', tone)}>
+              {isDraw
+                ? 'EVEN DUEL · NO CHANGE TO THE CROWN'
+                : `${winnerFighter?.name ?? 'WINNER'} · ${winnerFighter?.player ?? ''}`}
             </p>
-          ) : null}
 
-          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-            <button type="submit" className="btn btn-gold !min-h-14 flex-1 !rounded-2xl !text-base" disabled={saving} data-testid="save-rematch">
-              <CheckIcon className="h-5 w-5" /> {saving ? 'SAVING…' : 'SAVE + REMATCH'} <span className="font-mono text-xs opacity-70">↵</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost !min-h-14 !rounded-2xl sm:!px-6"
-              disabled={saving}
-              onClick={() => void handleSave('menu')}
-              data-testid="save-menu"
+            <div className="pd-result__scores" aria-label={`Final score: Player 1 ${state.scores[0]}, Player 2 ${state.scores[1]}`}>
+              <div className="pd-result__score pd-result__score--p1">
+                <span>PLAYER 1 · NIMBUS</span>
+                <b data-testid="result-score-p1">{state.scores[0]}</b>
+              </div>
+              <span className="pd-result__dash" aria-hidden="true">
+                —
+              </span>
+              <div className="pd-result__score pd-result__score--p2">
+                <span>PLAYER 2 · EMBER</span>
+                <b data-testid="result-score-p2">{state.scores[1]}</b>
+              </div>
+            </div>
+
+            <div className="pd-result__badges">
+              <span className="pd-result__badge pd-result__badge--tell">Tells landed · {tells}</span>
+              <span className="pd-result__badge">Reads · {reads}</span>
+              <span className="pd-result__badge">Clashes · {clashes}</span>
+              {isDraw ? <span className="pd-result__badge">No change to the Crown</span> : null}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSave('rematch');
+              }}
+              className="pd-result__form"
             >
-              SAVE + MENU <span className="font-mono text-xs opacity-70">ESC</span>
-            </button>
-          </div>
-        </form>
+              <div className="pd-result__fields">
+                <label className="pd-field">
+                  <span className="pd-field__label">
+                    {isDraw ? 'Duelist A initials (optional)' : 'Winner initials (optional)'}
+                  </span>
+                  <input
+                    ref={winnerInputRef}
+                    className="pd-input"
+                    value={winnerName}
+                    onChange={(e) => setWinnerName(sanitizeName(e.target.value, 3))}
+                    placeholder={isDraw ? 'YOU' : defaultWinner}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    inputMode="text"
+                    aria-label="Winner initials, up to three characters"
+                    data-testid="input-winner"
+                    disabled={saving}
+                  />
+                </label>
+                <label className="pd-field">
+                  <span className="pd-field__label">
+                    {isDraw ? 'Duelist B initials (optional)' : 'Rival initials (optional)'}
+                  </span>
+                  <input
+                    className="pd-input"
+                    value={loserName}
+                    onChange={(e) => setLoserName(sanitizeName(e.target.value, 3))}
+                    placeholder={isDraw ? 'RIVAL' : defaultLoser}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    inputMode="text"
+                    aria-label="Rival initials, up to three characters"
+                    data-testid="input-loser"
+                    disabled={saving}
+                  />
+                </label>
+              </div>
+              <p className="pd-result__hint">
+                Initials only — stored on this device. Leave blank to use {isDraw ? 'no names' : `${defaultWinner} / ${defaultLoser}`}.
+              </p>
 
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-fog">
-          <span className="inline-flex items-center gap-1.5">
-            <CrownIcon className="h-4 w-4 text-gold" />
-            {crown ? (
-              <>
-                Crown: <strong className="text-slate-200">{crown.name}</strong> · reign ×{crown.reign}
-              </>
-            ) : (
-              <>Crown vacant — a win claims it</>
-            )}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <TrophyIcon className="h-4 w-4 text-p1" /> Winner enters the daily Duelists board
-          </span>
-        </div>
+              {error ? (
+                <p className="pd-result__error" role="alert" data-testid="result-error">
+                  {error}
+                </p>
+              ) : null}
+
+              <div className="pd-result__actions">
+                <button type="submit" className="pd-btn pd-btn--primary" disabled={saving} data-testid="save-rematch">
+                  <CheckIcon className="h-5 w-5" /> {saving ? 'SAVING…' : 'SAVE + REMATCH'}{' '}
+                  <span className="pd-btn__key">↵</span>
+                </button>
+                <button
+                  type="button"
+                  className="pd-btn pd-btn--ghost"
+                  disabled={saving}
+                  onClick={() => void handleSave('menu')}
+                  data-testid="save-menu"
+                >
+                  SAVE + MENU <span className="pd-btn__key">ESC</span>
+                </button>
+              </div>
+            </form>
+
+            <div className="pd-result__meta">
+              <span>
+                <CrownIcon className="h-4 w-4" />
+                {crown ? (
+                  <>
+                    Crown: <strong>{crown.name}</strong> · reign ×{crown.reign}
+                  </>
+                ) : (
+                  <>Crown vacant — a win claims it</>
+                )}
+              </span>
+              <span>
+                <TrophyIcon className="h-4 w-4" /> Winner enters the daily Duelists board
+              </span>
+            </div>
+          </section>
+          <p className="pd-result__note">
+            {settings.boothAutoReset
+              ? 'Left idle, this result saves itself and returns to the attract screen after 15 seconds.'
+              : 'Booth auto-reset is off in Ops.'}
+          </p>
+        </main>
       </div>
-      <p className="mt-3 text-center text-xs text-fog/70">
-        {settings.boothAutoReset ? 'Left idle, this result saves itself and returns to the attract screen after 15 seconds.' : 'Booth auto-reset is off in Ops.'}
-      </p>
     </div>
   );
 }

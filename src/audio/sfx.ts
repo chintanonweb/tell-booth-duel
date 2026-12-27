@@ -84,14 +84,23 @@ class SfxEngine {
           this.tone(261.63, t + 0.1, 0.18, 'sawtooth', 0.06);
           break;
         case 'tell':
-          this.tone(880, t, 0.1, 'triangle', 0.16);
-          this.tone(1174.66, t + 0.075, 0.14, 'triangle', 0.14);
-          this.tone(1760, t + 0.15, 0.2, 'sine', 0.08);
+          // Second-biggest moment: bright two-step chime with a small low bump under it.
+          this.tone(130.81, t, 0.14, 'sine', 0.14);
+          this.tone(880, t, 0.1, 'triangle', 0.17);
+          this.tone(1174.66, t + 0.075, 0.14, 'triangle', 0.15);
+          this.tone(1760, t + 0.15, 0.22, 'sine', 0.1);
+          this.tone(880, t + 0.22, 0.2, 'triangle', 0.07);
           break;
         case 'read':
-          this.tone(987.77, t, 0.075, 'square', 0.08);
-          this.tone(783.99, t + 0.065, 0.08, 'square', 0.08);
-          this.tone(1318.5, t + 0.14, 0.16, 'triangle', 0.12);
+          // Biggest moment: a low hit-stop thump, a bright five-note rising stab and a noise snap.
+          this.tone(73.42, t, 0.26, 'sine', 0.28);
+          this.noise(t, 0.1, 0.24);
+          this.tone(659.25, t, 0.09, 'square', 0.1);
+          this.tone(987.77, t + 0.07, 0.09, 'square', 0.11);
+          this.tone(1318.51, t + 0.14, 0.12, 'triangle', 0.16);
+          this.tone(1975.53, t + 0.22, 0.16, 'triangle', 0.14);
+          this.tone(2637.02, t + 0.3, 0.26, 'triangle', 0.11);
+          this.tone(1318.51, t + 0.3, 0.3, 'sawtooth', 0.05);
           break;
         case 'clash':
           this.noise(t, 0.12, 0.22);
