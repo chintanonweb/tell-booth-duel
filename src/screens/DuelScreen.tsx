@@ -349,6 +349,8 @@ function DuelResult({ state, store, bus, crown, settings, refreshData, onRematch
   const savedRef = useRef(false);
   const timerRef = useRef<number | null>(null);
   const winnerInputRef = useRef<HTMLInputElement>(null);
+  const crownRef = useRef(crown);
+  crownRef.current = crown;
 
   const tells = state.history.filter((r) => r.outcome === 'TELL').length;
   const reads = state.history.filter((r) => r.outcome === 'READ').length;
@@ -370,7 +372,7 @@ function DuelResult({ state, store, bus, crown, settings, refreshData, onRematch
           winnerName: wName,
           loserName: lName,
           durationMs: state.elapsedMs,
-          currentCrown: crown,
+          currentCrown: crownRef.current,
         });
         bus.post({ type: 'db-changed' });
         await refreshData();
@@ -383,7 +385,7 @@ function DuelResult({ state, store, bus, crown, settings, refreshData, onRematch
         setError('Could not save this match. Try again — your result is still here.');
       }
     },
-    [bus, crown, defaultLoser, defaultWinner, isDraw, loserName, onAttract, onMenu, onRematch, refreshData, state, store, winnerName],
+    [bus, defaultLoser, defaultWinner, isDraw, loserName, onAttract, onMenu, onRematch, refreshData, state, store, winnerName],
   );
 
   /* Auto-save and return to attract if the result screen is left alone (booth mode). */

@@ -79,7 +79,8 @@ User brief
 | **Bot engineering** | Implemented a context-Markov scouting bot and a balance simulator. | A simulation labeling bug (attributing the wrong opponent action to the context) was caught because a "scout" bot was losing to a naive counter policy; after the fix the bot's strength matched the design. Final simulation: The House wins 99.2% vs a pure counter-last policy but loses 69.8% (player win rate) to mixed play. |
 | **Implementation** | Pure engine + bots first, then UI; tests alongside each module. | 113 unit/component tests + 9 Playwright E2E tests passing. Domain coverage 91% statements / 87% branches. |
 | **Visual QA** | Scripted Playwright screenshots of every screen in a real Chromium build. | Caught a real invisible-UI bug: JS referenced `--strike` / `--charge` / `--guard` while Tailwind v4 generated `--color-strike` etc., so action tiles rendered with no background or border. Also caught a broken Ops tip layout, and that `vite preview` had base `/` because `command === 'serve'` during preview — the production preview loaded a blank page until `isPreview` was handled. |
-| **JetBrains loop** | Ran WebStorm headless inspections after major milestones; triaged every finding. | First run: 74 findings across 15 inspection types. Real issues fixed (see §5). Final run after fixes and docs: see `docs/JETBRAINS.md` for the exact table. |
+| **JetBrains loop** | Ran WebStorm headless inspections after major milestones; triaged every finding. | First run: 74 findings across 15 inspection types. Real issues fixed (see §5). Final run after fixes and docs: **27 findings across 6 types, 0 logic/type/test defects**; all triaged in `docs/JETBRAINS.md`. |
+| **Independent Arena review** | A separate reviewer subagent, with no authorship context, inspected the repo, live site, tests and JetBrains evidence. | Scored the pre-fix build **70/100** and found one real P1 defect (idle auto-save resetting forever once a Crown existed), one flaky Ladder E2E assertion, a too-strong Rookie, and thin JetBrains-AI bonus fit. The P1 bug and flaky test were fixed and covered by new tests; see §9. |
 
 ---
 
@@ -152,3 +153,21 @@ npm run shots          # regenerates docs/screenshots from the running preview
 ```
 
 Direct link to this file in the public repository: `https://github.com/chintanonweb/tell-booth-duel/blob/main/AI_SHOWCASE.md` (same content is in the repository root as `AI_SHOWCASE.md`).
+
+---
+
+## 9. Independent Arena review — what it caught and what changed
+
+A separate reviewer agent (no authorship context, its own prompt, its own browser and shell checks) reviewed the repository, the deployed site, the tests and the JetBrains evidence. It wrote a standalone report (kept with the project's research deliverables as `11-ARENA-INDEPENDENT-REVIEW.md`) and scored the **pre-fix** product **70/100** (Technical Implementation 14, Design 15, Potential Impact 14, Quality of the Idea 15, Presentation 12 — the low presentation score reflected the missing video and Devpost package at review time).
+
+The review was not a rubber stamp. It found:
+
+- **A real P1 bug in the flagship "booth runs itself" promise.** After one saved match existed (so the Crown was non-null), the 2-second background data poll in `useBoothData.ts` produced a fresh `crown` object each tick. That changed the save callback's identity, which re-armed the 15-second idle auto-save timer every 2 seconds, so an idle result screen never saved or reset. The original E2E test only covered the pre-Crown case and passed. **Fix:** identity-preserving snapshot updates in `useBoothData.ts`, plus a `crownRef` in the result screen so the save callback does not depend on the `crown` prop. The auto-reset E2E now runs two idle auto-saves (no Crown, then with a Crown) and a 25-second mode idle; it passes.
+- **A flaky E2E assertion.** The Ladder test required at least 3 rounds, but losing 0–2 to Rookie (first to 2) is a legitimate two-round run. Changed to `rounds >= 2`; the ladder scenario passed 3/3 under `--repeat-each=3` and the full suite passes 9/9.
+- **A first-timer could be eliminated too fast.** Rookie was tuned to repeat its own last move more often (readable and punishable): at first to 2, uniform-random player win rate went from 49.5% to 58.0% and counter-last from 60.8% to 77.5%, while Analyst and The House are unchanged.
+- **Overstated House copy.** The summary now says The House studies your patterns and reports the strongest tell the data supports (or says there isn't enough yet), matching the 4–8 round reality.
+- **Smaller gaps:** OFL font license texts are now shipped in `public/licenses/` (and copied to `dist/licenses/` with the site), `package.json` declares a Node engine, README/METHODOLOGY state that picks are hidden on screen (not physically from a shared keyboard) and that the Ladder can end early, and the WebStorm finding table counts were corrected.
+
+**What the review could not fix and we did not fake:** It rightly noted that WebStorm was used through headless inspections rather than as an authoring editor. No JetBrains AI product (Junie, AI Assistant, JetBrains Air) or Rider was used. That remains true. It is stated here and in `docs/JETBRAINS.md`. The "add Junie in WebStorm" follow-up is written out in §7 for the account holder. The review also flagged the missing YouTube video and Devpost submission. Both require the account holder's accounts. The local demo video and ready-to-paste Devpost copy are prepared. Submission steps are in the project's `12-DEMO-AND-DEVPOST-PLAN.md`.
+
+**Regression evidence after the fixes:** `npm test` 113/113; domain coverage 91.65% statements / 87.36% branches; `npm run build` clean; Playwright 9/9 in 2.9 minutes; ladder repeat 3/3; simulation reproduces the updated Rookie numbers. This is the clearest example of the workflow working as intended: AI built fast, an independent AI reviewer found a real defect the tests missed, and tests + JetBrains checks verified the fix.

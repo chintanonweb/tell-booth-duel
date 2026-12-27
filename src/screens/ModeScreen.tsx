@@ -121,7 +121,7 @@ export function ModeScreen({ crown, settings, onDuel, onLadder, onBack, onOpenRu
               </span>
             </div>
             <p className="max-w-md text-base text-slate-200">
-              Three bots. Each one reads you differently. The House learns your habits and plays the counter &mdash; then shows you your biggest tell.
+              Three bots. Each one reads you differently. The House studies your patterns, plays the counter, and reports the strongest tell the data supports.
             </p>
 
             <div className="mt-auto space-y-2">

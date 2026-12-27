@@ -73,7 +73,7 @@ That is 36 contexts. Counts are smoothed and seeded with a prior that assumes a 
 
 **What it never does:** read the player's current choice. Bot decisions are made from public history only, after a human-like delay. In the UI the bot's panel shows "THINKING…" then "LOCKED" without revealing its action.
 
-**The report:** after the run, `analyzeTells` turns the player's round history into evidence-backed tells: repetition after a win, countering the last move, and context-specific habits. A tell is only promoted as "biggest tell" when it has at least 3 samples and a clear majority; otherwise the report says there is not enough data yet. It also reports The House's call record (hits / calls) for the rounds it predicted.
+**The report:** after the run, `analyzeTells` turns the player's round history into evidence-backed tells: repetition after a win, countering the last move, and context-specific habits. A tell is only promoted as "biggest tell" when it has at least 3 samples and a clear majority (at least 60%); otherwise the report says there is not enough data yet. A first-to-4 stage is only 4–8 rounds, so the report is deliberately modest: it shows what it can support and never invents a pattern. It also reports The House's call record (hits / calls) for the rounds it predicted.
 
 ### 3.1 Measured behavior
 
@@ -81,8 +81,8 @@ That is 36 contexts. Counts are smoothed and seeded with a prior that assumes a 
 
 | Ladder stage | Player policy | Player win rate |
 |---|---|---:|
-| **Rookie** (first to 2) | uniform random | 49.5% |
-| | always counter the bot's last move | 60.8% |
+| **Rookie** (first to 2) | uniform random | 58.0% |
+| | always counter the bot's last move | 77.5% |
 | **Analyst** (first to 3) | uniform random | 43.3% |
 | | always repeat a winning move | 24.5% |
 | | never repeat + mix in counters | 64.8% |
@@ -136,6 +136,8 @@ These numbers are the design evidence: patterns are punished, mixing is rewarded
 ## 7. Honest limitations
 
 - No physical booth trial was possible; fun and throughput are validated by design reasoning, simulation and automated browser runs, not by claimed event metrics.
+- "Hidden" picks are hidden on screen, not physically: players sharing a keyboard can see each other's hands. The tablet/touch layout is recommended for serious booth play, and players can agree not to watch hands.
+- The Ladder ends on the first loss. A first-timer can be eliminated by Rookie in two rounds (under 15 seconds), which keeps the queue moving but is a short first experience; the Ladder is optional and Duel is the default two-player mode.
 - Automated browsers were Chromium only. The stack uses standard APIs with fallbacks, but Safari/Firefox were not part of the automated run.
 - The House is tuned as a hard final boss; the Ladder can end early, which is intentional for queue speed but means some visitors will not see the House report.
 - The live board is limited to the same machine and the same browser profile by design. LAN multiscreen would require a small local server and is future work.

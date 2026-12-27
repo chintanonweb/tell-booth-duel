@@ -354,7 +354,8 @@ test.describe('TELL booth flows', () => {
       }
     }
     await page.waitForSelector('[data-testid="ladder-summary"]', { timeout: 8000 });
-    expect(rounds).toBeGreaterThanOrEqual(3);
+    // A stage is first to 2, so even a 0-2 loss to Rookie is a legitimate two-round run.
+    expect(rounds).toBeGreaterThanOrEqual(2);
     await expect(page.getByTestId('ladder-title')).not.toBeEmpty();
     await expect(page.getByTestId('biggest-tell')).not.toBeEmpty();
     await expect(page.getByTestId('scout-report')).toContainText(/counter the bot|repeat|STRIKE|CHARGE|GUARD/i);
@@ -448,19 +449,28 @@ test.describe('TELL booth flows', () => {
   });
 });
 
-test('booth auto-reset: an idle result saves with default initials; an idle mode screen returns to attract', async ({ page }) => {
-  test.setTimeout(95_000);
+test('booth auto-reset: idle results save with default initials even when a Crown already exists; idle mode returns to attract', async ({ page }) => {
+  test.setTimeout(160_000);
+
+  // Match 1 (no Crown yet): result saves itself after 15 s idle with defaults P1/P2.
   await startDuel(page);
   await playDuelP1Guard(page);
   await page.waitForSelector(T.result);
-  // Do not touch anything: after 15 s the result saves itself (defaults P1/P2) and returns to attract.
   await page.waitForSelector(T.start, { timeout: 19_000 });
   await expect(page.getByTestId('attract-crown')).toContainText('P1');
   await expect(page.getByTestId('attract-crown')).toContainText('REIGN ×1');
 
-  // Open mode select and leave it idle: after 25 s it returns to attract.
+  // Match 2 (a Crown already exists — this is where a polling identity bug used to reset the timer forever).
+  await startDuel(page);
+  await playDuelP1Guard(page);
+  await page.waitForSelector(T.result);
+  await page.waitForSelector(T.start, { timeout: 19_000 });
+  await expect(page.getByTestId('attract-crown')).toContainText('P1');
+  await expect(page.getByTestId('attract-crown')).toContainText('REIGN ×2');
+
+  // Mode select left idle returns to attract after 25 s.
   await page.keyboard.press('Space');
   await page.waitForSelector(T.modeDuel);
-  await page.waitForSelector(T.start, { timeout: 28_000 });
+  await page.waitForSelector(T.start, { timeout: 29_000 });
   await expect(page.getByTestId('start-button')).toBeVisible();
 });

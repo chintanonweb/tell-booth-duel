@@ -22,6 +22,14 @@ export interface BoothDataApi {
 
 const POLL_MS = 2000;
 
+function sameSnapshot(a: unknown, b: unknown): boolean {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Shared booth data for the game, board and ops screens. Opens IndexedDB (or the memory fallback
  * when storage is blocked), loads settings/crown/queue/matches, and stays in sync across windows
@@ -57,10 +65,12 @@ export function useBoothData(): BoothDataApi {
       if (!mountedRef.current || token !== refreshSeq.current) return;
       settingsRef.current = nextSettings;
       queueRef.current = nextQueue;
-      setSettings(nextSettings);
-      setCrown(nextCrown);
-      setQueue(nextQueue);
-      setMatches(nextMatches);
+      // Keep previous object identities when nothing changed. Otherwise, the 2 s poll would hand every
+      // consumer fresh objects and reset effects/timers that depend on them (e.g. the idle auto-save).
+      setSettings((prev) => (sameSnapshot(prev, nextSettings) ? prev : nextSettings));
+      setCrown((prev) => (sameSnapshot(prev, nextCrown) ? prev : nextCrown));
+      setQueue((prev) => (sameSnapshot(prev, nextQueue) ? prev : nextQueue));
+      setMatches((prev) => (sameSnapshot(prev, nextMatches) ? prev : nextMatches));
     } catch {
       /* transient storage errors must never blank the booth UI */
     }

@@ -47,12 +47,30 @@ await ops.fill('[data-testid="ops-pin-input"]', '9000');
 await ops.click('[data-testid="ops-unlock"]');
 await ops.waitForSelector('[data-testid="ops-dashboard"]', { timeout: 10000 });
 
+// Offline check on the deployed PWA: reload once so the service worker controls the page, then cut the network.
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('[data-testid="wordmark"]', { timeout: 20000 });
+const controlled = await page.evaluate(() => Boolean(navigator.serviceWorker.controller));
+await context.setOffline(true);
+let offlineOk = false;
+try {
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-testid="wordmark"]', { timeout: 15000 });
+  await page.getByTestId('start-button').click();
+  await page.waitForSelector('[data-testid="mode-duel"]', { timeout: 8000 });
+  offlineOk = true;
+} finally {
+  await context.setOffline(false);
+}
+
 console.log(
   JSON.stringify(
     {
       url: page.url(),
       callout,
       sw,
+      controlledAfterReload: controlled,
+      offlineOk,
       board: boardTitle.replace(/\s+/g, ' ').slice(0, 60),
       opsUnlocked: true,
       errors,
@@ -63,4 +81,4 @@ console.log(
   ),
 );
 await browser.close();
-if (errors.length || badResponses.length || !callout.includes('P1 takes the round')) process.exitCode = 1;
+if (errors.length || badResponses.length || !callout.includes('P1 takes the round') || !offlineOk || !controlled) process.exitCode = 1;

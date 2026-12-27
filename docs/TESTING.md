@@ -33,7 +33,7 @@ npm run sim
 
 | Statements | Branches | Functions | Lines |
 |---:|---:|---:|---:|
-| 91.65% | 87.36% | 89.65% | 92.85% |
+| 91.65% | 87.36% | 89.65% | 92.86% |
 
 Thresholds enforced in `vitest.config.ts`: lines ≥ 80, statements ≥ 80, functions ≥ 80, branches ≥ 75.
 
@@ -55,11 +55,11 @@ Command: `npm run test:e2e` (Playwright starts `npm run preview` at `http://loca
 | 6 | Solo Ladder | Rookie intro screenshot; a full run using a counter-last policy until a natural end (passed in ~20 s of game time); summary title, biggest tell, scout report; initials saved; board Ladder row appears only when at least one stage was cleared (`data-cleared`). |
 | 7 | Tablet + touch | 1024×768 with touch: no horizontal overflow on attract/mode/duel; tapping P1 GUARD and P2 STRIKE produces a reveal callout; tapping exit; tapping into the Ladder and back. |
 | 8 | Offline PWA | Service worker ready and controlling; network disabled; reload still renders the attract screen, starts a Duel, completes a round offline. |
-| 9 | Booth auto-reset | Idle on the result for 15 s saves with defaults `P1`/`P2`, returns to attract, Crown becomes `P1 · REIGN ×1`; idle on mode select for 25 s returns to attract. |
+| 9 | Booth auto-reset (including an existing Crown) | First idle result saves with defaults `P1`/`P2` and returns to attract (`P1 · REIGN ×1`); a **second** match with an existing Crown also auto-saves after 15 s (`P1 · REIGN ×2`); idle on mode select for 25 s returns to attract. |
 
-The suite finishes in roughly 2.5 minutes on the build machine. Screenshots produced during tests are written under `test-results/shots/` (git-ignored).
+The suite finishes in about 3 minutes on the build machine (the booth auto-reset scenario alone waits through two 15 s idle auto-saves and a 25 s mode idle). Screenshots produced during tests are written under `test-results/shots/` (git-ignored).
 
-**Bugs caught by these tests during development** (fixed before the final run): `vite preview` base mismatch causing a blank production page; `maxLength={3}` truncating sanitized initials; stale CSS variable names (`--strike` vs `--color-strike`) making action tiles invisible; double-checking of a privacy assertion that matched the static rules strip.
+**Bugs caught by these tests during development** (fixed): `vite preview` base mismatch causing a blank production page; `maxLength={3}` truncating sanitized initials; stale CSS variable names (`--strike` vs `--color-strike`) making action tiles invisible; a privacy assertion that matched the static rules strip. **Bug caught by the independent Arena review and fixed:** the 2 s booth-data poll replaced the `crown` object with a new identity, which re-created the auto-save callback and reset the 15 s idle timer forever once a Crown existed. Fix: identity-preserving snapshot updates in `useBoothData` plus a `crownRef` in the result screen; scenario #9 now covers the post-Crown case and passes. The solo Ladder test's round-count assertion was also relaxed from `>= 3` to `>= 2` (a 0–2 loss to Rookie is a legitimate two-round run) and the test passes repeatedly (3/3 on repeat).
 
 ---
 
@@ -67,7 +67,7 @@ The suite finishes in roughly 2.5 minutes on the build machine. Screenshots prod
 
 `npm run sim` runs the actual TypeScript engine and bots for 400 seeded matches per pairing. Full output: [`docs/simulation-output.txt`](simulation-output.txt). Highlights:
 
-- **Rookie** (Ladder stage 1, first to 2): counter-last player wins 60.8%; random 49.5%.
+- **Rookie** (Ladder stage 1, first to 2): counter-last player wins 77.5%; random 58.0% — a friendlier on-ramp that still punishes nothing unfairly.
 - **Analyst** (stage 2, first to 3): always-repeat player wins only 24.5%; mixed player 64.8%; random 43.3%.
 - **The House** (stage 3, first to 4): counter-last player wins 0.8%; always-repeat 6.3%; random 39.8%; mixed (never repeat + mix counters) **69.8%**.
 - **Duel policy matrix:** always-counter beats always-repeat 96% but loses 26–34% against mixing policies; "safe" beats repeat 97.5% but loses to mixed 29.5% — a cyclic, non-degenerate metagame.

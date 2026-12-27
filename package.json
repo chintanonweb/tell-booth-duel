@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "TELL — a two-player booth duel of reads for the Cloud9 x JetBrains Sky's The Limit Hackathon 2026.",
+  "description": "TELL \u2014 a two-player booth duel of reads for the Cloud9 x JetBrains Sky's The Limit Hackathon 2026.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
@@ -45,5 +45,8 @@
     "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }

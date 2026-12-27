@@ -23,7 +23,7 @@ A 45-second, two-player mind game for a Cloud9 booth — legible from ten feet a
 | **Cycle** | STRIKE beats CHARGE · CHARGE beats GUARD · GUARD beats STRIKE · same move = CLASH (no points). |
 | **The TELL rule** | Your winning move is armed as a **TELL** for the next round. If you repeat it, that round is worth **2 points** to whoever wins it: land the repeat for a **TELL +2**, or catch it for a **READ +2**. Switch moves and it is a normal +1. |
 | **Match** | First to 5 points, 45-second cap (30/45/60 in Ops). The round in progress always finishes; a tie at the cap goes to sudden-death rounds. |
-| **Solo** | **The Ladder:** beat Rookie (first to 2), Analyst (first to 3), then **The House** (first to 4). The House learns your habits and plays the counter, then shows you your biggest tell. |
+| **Solo** | **The Ladder:** beat Rookie (first to 2), Analyst (first to 3), then **The House** (first to 4). The House studies your patterns during the run, plays the counter, and reports the strongest tell the data can support (or says there is not enough yet). |
 | **The Crown** | King-of-the-hill champion: the latest duel winner holds the Crown and extends their reign with every consecutive win. |
 | **Booth OS** | A second-monitor **live board** (`?screen=board`) and a PIN-gated **Ops console** (`?screen=ops`). Everything works offline after the first load. |
 
@@ -86,7 +86,7 @@ More in [`docs/screenshots/`](docs/screenshots).
 | Path | Steps |
 |---|---|
 | **Fastest demo** | Open the live app → **PRESS SPACE** → **DUEL** → P1 presses `D` (Guard) and P2 presses `J` (Strike) each round. P1 wins 5–0 in three rounds (WIN, TELL, TELL). Type initials, save, and watch the Crown appear. |
-| **See the unique AI** | Mode select → **THE LADDER**. Counter the bot's last move each round: you will likely clear Rookie and Analyst, then The House will call your pattern and hand you a scouting report. |
+| **See the unique AI** | Mode select → **THE LADDER**. Counter the bot's last move each round: you will likely clear Rookie and Analyst, then The House will start calling your pattern and hand you a scouting report. |
 | **See the Booth OS** | Open `?screen=board` in a second window (same browser profile) and start a duel. The board mirrors the match without leaking unrevealed picks. Add names to the queue in `?screen=ops` (PIN `9000`). |
 | **Offline proof** | Load the app once, wait a moment, switch off network / go offline, reload. It still plays and saves matches. |
 | **Run locally** | `npm install` → `npm run dev` (http://localhost:5173). Production preview: `npm run build && npm run preview` (http://localhost:4173/tell-booth-duel/). |
@@ -152,7 +152,7 @@ Current results are recorded in [docs/TESTING.md](docs/TESTING.md) and the very 
 - **No GRID data is used at runtime or committed to this repository.** Category 3 does not require it; the app ships no raw or derived match data. Research performed for category selection (including GRID schema probes) lives outside this repo and is not redistributed.
 - **No accounts, no network calls at runtime, no analytics, no cookies.** The only stored data are optional 3-character initials, scores, timestamps, booth settings, the Crown and the queue — all in the local browser profile.
 - **Original IP:** all names, icons, canvas/CSS art and sounds are original. No Riot Games, Cloud9 or JetBrains trademarks or assets are used as game content. "Cloud9" and "JetBrains" are referenced only descriptively for the hackathon.
-- **License:** [MIT](LICENSE) for the code. Fonts are OFL via `@fontsource`.
+- **License:** [MIT](LICENSE) for the code. Fonts are OFL 1.1 via `@fontsource`; the license texts are shipped in `public/licenses/` (copied into `dist/licenses/`) and summarized in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ---
 
@@ -162,4 +162,6 @@ Current results are recorded in [docs/TESTING.md](docs/TESTING.md) and the very 
 - Ops PIN is a simple local gate, not security. Initials are not unique identities.
 - The House is tuned as a strong final boss for a short booth run; it is beatable by mixing moves, not by a single fixed pattern.
 - Tested on Chromium (desktop + tablet viewport). The stack is standard web APIs (IndexedDB, BroadcastChannel, Service Worker, Web Audio) with fallbacks, but Safari/Firefox were not part of the automated run.
+- Picks are hidden **on screen**, not physically: two players sharing one keyboard can see each other's hands. For serious booth play prefer a tablet/kiosk with the touch tiles, or agree not to watch hands. The 2.2 s choose window is intentionally quick; the 1.4 s pre-match card shows the controls first.
+- The House stage lasts 4–8 rounds, so sometimes there is not enough evidence for a strong tell; the report says so rather than inventing one.
 - Verified without physical arcade hardware or a live event; throughput and fun claims rest on the game design, simulation and automated runs, not on invented booth metrics.

@@ -219,7 +219,7 @@ function topAction(counts: Record<Action, number>): [Action, number] {
 
 /**
  * Rookie (stage 1): loose, readable, but not free.
- * 70% uniform noise, 20% repeats its own last action, 10% counters the player's last action.
+ * 55% repeats-ish its own last action (85% repeat / 15% random), 30% uniform noise, 15% counters the player's last action.
  */
 export class RookieBot implements BotModel {
   readonly id = 'ROOKIE' as const;
@@ -231,8 +231,11 @@ export class RookieBot implements BotModel {
 
   choose(ctx: BotContext): Action {
     const roll = this.rng();
-    if (roll < 0.7) return randomAction(this.rng);
-    if (roll < 0.9) return ctx.botLast ? (this.rng() < 0.6 ? ctx.botLast : randomAction(this.rng)) : randomAction(this.rng);
+    if (roll < 0.55) {
+      // Rookie likes its own last move: readable, and easy to punish with a counter.
+      return ctx.botLast ? (this.rng() < 0.85 ? ctx.botLast : randomAction(this.rng)) : randomAction(this.rng);
+    }
+    if (roll < 0.85) return randomAction(this.rng);
     return ctx.playerLast ? (this.rng() < 0.7 ? counterOf(ctx.playerLast) : randomAction(this.rng)) : randomAction(this.rng);
   }
 
