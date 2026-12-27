@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CONTACT_LEAD_MS,
   REVEAL_TIMINGS,
+  SCORE_POP_DELAY_MS,
   TELL_SHATTER_MS,
   armedForPlaque,
   faceForPose,
@@ -84,15 +86,21 @@ describe('faceForPose', () => {
     expect(faceForPose('charge')).toBe('fierce');
     expect(faceForPose('guard')).toBe('fierce');
     expect(faceForPose('hit')).toBe('dizzy');
+    expect(faceForPose('bump')).toBe('surprised');
     expect(faceForPose('win')).toBe('happy');
     expect(faceForPose('lost')).toBe('x');
   });
 
-  it('reserves X eyes for the lost pose only', () => {
-    const poses: FighterPose[] = ['idle', 'locked', 'strike', 'charge', 'guard', 'hit', 'win', 'lost'];
+  it('reserves X eyes for lost, dizzy eyes for hit, and a surprised face for bump', () => {
+    const poses: FighterPose[] = ['idle', 'locked', 'strike', 'charge', 'guard', 'hit', 'bump', 'win', 'lost'];
     expect(poses.filter((pose) => faceForPose(pose) === 'x')).toEqual(['lost']);
+    expect(poses.filter((pose) => faceForPose(pose) === 'dizzy')).toEqual(['hit']);
+    expect(faceForPose('lost')).toBe('x');
     expect(faceForPose('hit')).not.toBe('x');
     expect(faceForPose('hit')).toBe('dizzy');
+    expect(faceForPose('bump')).toBe('surprised');
+    expect(faceForPose('bump')).not.toBe('dizzy');
+    expect(faceForPose('bump')).not.toBe('x');
   });
 });
 
@@ -126,29 +134,46 @@ describe('getDuelPoses', () => {
     expect(win.phase).toBe('reveal');
     expect(getDuelPoses(atElapsed(win, 0))).toEqual(['strike', 'charge']);
     expect(getDuelPoses(atElapsed(win, T.WIN.impactMs - 1))).toEqual(['strike', 'charge']);
-    expect(getDuelPoses(atElapsed(win, T.WIN.impactMs))).toEqual(['strike', 'hit']);
+    // Both moves remain visible through the impact freeze.
+    expect(getDuelPoses(atElapsed(win, T.WIN.impactMs))).toEqual(['strike', 'charge']);
+    expect(getDuelPoses(atElapsed(win, T.WIN.freezeEndMs - 1))).toEqual(['strike', 'charge']);
+    // The loser is knocked into 'hit' only after the freeze.
     expect(getDuelPoses(atElapsed(win, T.WIN.freezeEndMs))).toEqual(['strike', 'hit']);
     expect(getDuelPoses(atElapsed(win, requireTellMs('WIN') - 1))).toEqual(['strike', 'hit']);
     expect(getDuelPoses(atElapsed(win, requireTellMs('WIN')))).toEqual(['win', 'hit']);
 
     const clash = revealOf('GUARD', 'GUARD');
     expect(getDuelPoses(atElapsed(clash, 0))).toEqual(['guard', 'guard']);
-    expect(getDuelPoses(atElapsed(clash, T.CLASH.impactMs))).toEqual(['hit', 'hit']);
+    expect(getDuelPoses(atElapsed(clash, T.CLASH.impactMs))).toEqual(['guard', 'guard']);
+    expect(getDuelPoses(atElapsed(clash, T.CLASH.freezeEndMs - 1))).toEqual(['guard', 'guard']);
+    expect(getDuelPoses(atElapsed(clash, T.CLASH.freezeEndMs))).toEqual(['bump', 'bump']);
+    expect(getDuelPoses(atElapsed(clash, T.CLASH.releaseEndMs))).toEqual(['bump', 'bump']);
 
     const read = readP1Reveal();
     expect(getDuelPoses(atElapsed(read, 0))).toEqual(['strike', 'guard']);
-    expect(getDuelPoses(atElapsed(read, T.READ.freezeEndMs - 1))).toEqual(['hit', 'guard']);
+    expect(getDuelPoses(atElapsed(read, T.READ.impactMs))).toEqual(['strike', 'guard']);
+    expect(getDuelPoses(atElapsed(read, T.READ.freezeEndMs - 1))).toEqual(['strike', 'guard']);
+    expect(getDuelPoses(atElapsed(read, T.READ.freezeEndMs))).toEqual(['hit', 'guard']);
+    expect(getDuelPoses(atElapsed(read, requireTellMs('READ') - 1))).toEqual(['hit', 'guard']);
     expect(getDuelPoses(atElapsed(read, requireTellMs('READ')))).toEqual(['hit', 'win']);
+    expect(getDuelPoses(atElapsed(read, config.revealMs))).toEqual(['hit', 'win']);
 
     const readP2 = readP2Reveal();
     expect(getDuelPoses(atElapsed(readP2, 0))).toEqual(['charge', 'guard']);
-    expect(getDuelPoses(atElapsed(readP2, T.READ.freezeEndMs - 1))).toEqual(['charge', 'hit']);
+    expect(getDuelPoses(atElapsed(readP2, T.READ.impactMs))).toEqual(['charge', 'guard']);
+    expect(getDuelPoses(atElapsed(readP2, T.READ.freezeEndMs - 1))).toEqual(['charge', 'guard']);
+    expect(getDuelPoses(atElapsed(readP2, T.READ.freezeEndMs))).toEqual(['charge', 'hit']);
+    expect(getDuelPoses(atElapsed(readP2, requireTellMs('READ') - 1))).toEqual(['charge', 'hit']);
     expect(getDuelPoses(atElapsed(readP2, requireTellMs('READ')))).toEqual(['win', 'hit']);
   });
 
   it('always agrees with the reveal plan while revealing', () => {
+    const times = [
+      0, 49, 50, 60, 70, 139, 140, 150, 159, 160, 239, 240, 339, 340, 519, 520, 559, 560, 619, 620, 639, 640, 759, 760, 919,
+      920, 939, 940, 999, 1000, 1600,
+    ];
     for (const state of [revealOf('STRIKE', 'CHARGE'), tellReveal(), readP1Reveal(), readP2Reveal(), clashAfterArmed()]) {
-      for (const elapsed of [0, 159, 160, 559, 560, 999, 1000, 1600]) {
+      for (const elapsed of times) {
         const s = atElapsed(state, elapsed);
         expect(getDuelPoses(s)).toEqual(getRevealPlan(s).pose);
       }
@@ -196,6 +221,19 @@ describe('reveal timing envelope', () => {
     expect(TELL_SHATTER_MS).toBeGreaterThan(0);
     expect(TELL_SHATTER_MS).toBeLessThan(config.revealMs);
   });
+
+  it('keeps the contact lead before every impact and the score pop inside the reveal', () => {
+    expect(CONTACT_LEAD_MS).toBeGreaterThan(0);
+    for (const outcome of ['READ', 'TELL', 'WIN', 'CLASH'] as const) {
+      expect(CONTACT_LEAD_MS).toBeLessThan(T[outcome].impactMs);
+    }
+    expect(SCORE_POP_DELAY_MS).toBeGreaterThan(0);
+    for (const outcome of ['READ', 'TELL', 'WIN'] as const) {
+      const popAt = T[outcome].impactMs + SCORE_POP_DELAY_MS;
+      expect(popAt).toBeGreaterThan(T[outcome].freezeEndMs);
+      expect(popAt).toBeLessThanOrEqual(config.revealMs);
+    }
+  });
 });
 
 /* -------------------------------------------------------------------------- */
@@ -212,16 +250,22 @@ describe('getRevealPlan outside the reveal', () => {
       expect(plan.outcome).toBeNull();
       expect(plan.round).toBe(state.round);
       expect(plan.pose).toEqual(['idle', 'idle']);
+      expect(plan.stances).toEqual([null, null]);
+      expect(plan.knocked).toEqual([null, null]);
       expect(plan.tokens).toEqual([]);
       expect(plan.headline).toBe('');
       expect(plan.verbLine).toBe('');
       expect(plan.points).toBe('');
       expect(plan.impact).toBe(false);
       expect(plan.frozen).toBe(false);
+      expect(plan.released).toBe(false);
       expect(plan.settled).toBe(false);
       expect(plan.flash).toBe('none');
       expect(plan.shake).toBe(false);
       expect(plan.impactSpark).toBe(false);
+      expect(plan.clashSpark).toBe(false);
+      expect(plan.scoreFly).toBe(false);
+      expect(plan.scorePop).toBe(false);
     }
   });
 
@@ -233,6 +277,10 @@ describe('getRevealPlan outside the reveal', () => {
     expect(plan.banner).toBeNull();
     expect(plan.tokens).toEqual([]);
     expect(plan.pose).toEqual(['idle', 'idle']);
+    expect(plan.stances).toEqual([null, null]);
+    expect(plan.knocked).toEqual([null, null]);
+    expect(plan.scoreFly).toBe(false);
+    expect(plan.scorePop).toBe(false);
   });
 });
 
@@ -268,43 +316,117 @@ describe('CLASH reveal plan (both GUARD, nothing armed)', () => {
     expect(plan.winner).toBe(0);
     expect(plan.winnerAction).toBeNull();
     expect(plan.loserAction).toBeNull();
+    expect(plan.pose).toEqual(['guard', 'guard']);
+    expect(plan.stances).toEqual(['windup', 'windup']);
+    expect(plan.knocked).toEqual([null, null]);
     expect(plan.tokens).toEqual([]);
+    expect(plan.scoreFly).toBe(false);
+    expect(plan.scorePop).toBe(false);
   });
 
-  it('acts out the shared move before impact and then both fighters are hit', () => {
+  it('presses both moves in, holds them through the freeze, then both bounce with surprised faces', () => {
     const clash = revealOf('GUARD', 'GUARD');
+    const impact = T.CLASH.impactMs;
+    const freezeEnd = T.CLASH.freezeEndMs;
+    const pressAt = impact - CONTACT_LEAD_MS;
 
-    const before = planAt(clash, T.CLASH.impactMs - 1);
-    expect(before.pose).toEqual(['guard', 'guard']);
-    expect(before.stance).toBe('windup');
-    expect(before.impact).toBe(false);
-    expect(before.frozen).toBe(false);
-    expect(before.impactSpark).toBe(false);
-    expect(before.clashSpark).toBe(false);
-    expect(before.settled).toBe(false);
+    for (const elapsed of [0, pressAt - 1]) {
+      const plan = planAt(clash, elapsed);
+      expect(plan.pose).toEqual(['guard', 'guard']);
+      expect(plan.stances).toEqual(['windup', 'windup']);
+      expect(plan.knocked).toEqual([null, null]);
+      expect(plan.impact).toBe(false);
+      expect(plan.frozen).toBe(false);
+      expect(plan.impactSpark).toBe(false);
+      expect(plan.clashSpark).toBe(false);
+      expect(plan.scoreFly).toBe(false);
+      expect(plan.scorePop).toBe(false);
+    }
 
-    const impact = planAt(clash, T.CLASH.impactMs);
-    expect(impact.impact).toBe(true);
-    expect(impact.pose).toEqual(['hit', 'hit']);
-    expect(impact.stance).toBe('impact');
-    expect(impact.frozen).toBe(true);
-    expect(impact.impactSpark).toBe(false);
-    expect(impact.clashSpark).toBe(true);
-    expect(impact.flash).toBe('none');
-    expect(impact.shake).toBe(false);
-    expect(impact.released).toBe(false);
-    expect(impact.settled).toBe(false);
+    for (const elapsed of [pressAt, impact - 1]) {
+      const plan = planAt(clash, elapsed);
+      expect(plan.pose).toEqual(['guard', 'guard']);
+      expect(plan.stances).toEqual(['press', 'press']);
+      expect(plan.knocked).toEqual([null, null]);
+      expect(plan.impact).toBe(false);
+      expect(plan.frozen).toBe(false);
+      expect(plan.clashSpark).toBe(false);
+      expect(plan.impactSpark).toBe(false);
+      expect(plan.scoreFly).toBe(false);
+    }
 
-    const released = planAt(clash, T.CLASH.freezeEndMs);
-    expect(released.frozen).toBe(false);
-    expect(released.released).toBe(true);
-    expect(released.clashSpark).toBe(false);
-    expect(released.pose).toEqual(['hit', 'hit']);
+    const midFreeze = Math.floor((impact + freezeEnd) / 2);
+    for (const elapsed of [impact, midFreeze, freezeEnd - 1]) {
+      const plan = planAt(clash, elapsed);
+      expect(plan.impact).toBe(true);
+      expect(plan.pose).toEqual(['guard', 'guard']);
+      expect(plan.pose.map(faceForPose)).toEqual(['fierce', 'fierce']);
+      expect(plan.stances).toEqual(['press', 'press']);
+      expect(plan.knocked).toEqual([null, null]);
+      expect(plan.frozen).toBe(true);
+      expect(plan.impactSpark).toBe(false);
+      expect(plan.clashSpark).toBe(true);
+      expect(plan.flash).toBe('none');
+      expect(plan.shake).toBe(false);
+      expect(plan.released).toBe(false);
+      expect(plan.settled).toBe(false);
+      expect(plan.scoreFly).toBe(false);
+      expect(plan.scorePop).toBe(false);
+    }
+
+    const atRelease = planAt(clash, freezeEnd);
+    expect(atRelease.frozen).toBe(false);
+    expect(atRelease.released).toBe(true);
+    expect(atRelease.clashSpark).toBe(false);
+    expect(atRelease.impactSpark).toBe(false);
+    expect(atRelease.pose).toEqual(['bump', 'bump']);
+    expect(atRelease.pose.map(faceForPose)).toEqual(['surprised', 'surprised']);
+    expect(atRelease.stances).toEqual([null, null]);
+    expect(atRelease.knocked).toEqual(['GUARD', 'GUARD']);
+    expect(atRelease.settled).toBe(false);
+    expect(atRelease.scoreFly).toBe(false);
+    expect(atRelease.scorePop).toBe(false);
 
     const settled = planAt(clash, T.CLASH.releaseEndMs);
     expect(settled.settled).toBe(true);
-    expect(settled.pose).toEqual(['hit', 'hit']);
+    expect(settled.pose).toEqual(['bump', 'bump']);
+    expect(settled.stances).toEqual([null, null]);
+    expect(settled.knocked).toEqual(['GUARD', 'GUARD']);
     expect(settled.tokens).toEqual([]);
+    expect(settled.scoreFly).toBe(false);
+    expect(settled.scorePop).toBe(false);
+  });
+
+  it('never shows hit or a dizzy face during a clash', () => {
+    const clash = revealOf('GUARD', 'GUARD');
+    const impact = T.CLASH.impactMs;
+    const freezeEnd = T.CLASH.freezeEndMs;
+    const pressAt = impact - CONTACT_LEAD_MS;
+
+    for (let elapsed = 0; elapsed <= config.revealMs; elapsed += 10) {
+      const plan = planAt(clash, elapsed);
+      expect(plan.pose).not.toContain('hit');
+      expect(plan.pose.map(faceForPose)).not.toContain('dizzy');
+      expect(plan.pose.map(faceForPose)).not.toContain('x');
+      expect(plan.scoreFly).toBe(false);
+      expect(plan.scorePop).toBe(false);
+      if (elapsed < impact) {
+        expect(plan.pose).toEqual(['guard', 'guard']);
+        expect(plan.stances).toEqual(elapsed >= pressAt ? ['press', 'press'] : ['windup', 'windup']);
+        expect(plan.knocked).toEqual([null, null]);
+        expect(plan.clashSpark).toBe(false);
+      } else if (elapsed < freezeEnd) {
+        expect(plan.pose).toEqual(['guard', 'guard']);
+        expect(plan.stances).toEqual(['press', 'press']);
+        expect(plan.knocked).toEqual([null, null]);
+        expect(plan.clashSpark).toBe(true);
+      } else {
+        expect(plan.pose).toEqual(['bump', 'bump']);
+        expect(plan.stances).toEqual([null, null]);
+        expect(plan.knocked).toEqual(['GUARD', 'GUARD']);
+        expect(plan.clashSpark).toBe(false);
+      }
+    }
   });
 
   it('never produces any armed token', () => {
@@ -334,9 +456,17 @@ describe('CLASH with an old armed token', () => {
     ]);
 
     const atImpact = planAt(clash, T.CLASH.impactMs);
-    expect(atImpact.pose).toEqual(['hit', 'hit']);
+    expect(atImpact.pose).toEqual(['guard', 'guard']);
+    expect(atImpact.stances).toEqual(['press', 'press']);
+    expect(atImpact.knocked).toEqual([null, null]);
+    expect(atImpact.clashSpark).toBe(true);
+    expect(atImpact.impactSpark).toBe(false);
     expect(atImpact.tokens).toEqual([{ player: 0, action: 'STRIKE', phase: 'shatter', key: 'r2-old' }]);
 
+    // The old icon keeps shattering through the clash freeze, then disappears.
+    expect(planAt(clash, T.CLASH.freezeEndMs).tokens).toEqual([
+      { player: 0, action: 'STRIKE', phase: 'shatter', key: 'r2-old' },
+    ]);
     expect(planAt(clash, T.CLASH.impactMs + TELL_SHATTER_MS - 1).tokens).toEqual([
       { player: 0, action: 'STRIKE', phase: 'shatter', key: 'r2-old' },
     ]);
@@ -393,52 +523,90 @@ describe('WIN reveal plan (STRIKE vs CHARGE, no prior armed)', () => {
     expect(plan.verbLine).toBe('STRIKE interrupts CHARGE');
     expect(plan.relation).toBe('STRIKE interrupts CHARGE');
     expect(plan.points).toBe('+1');
+    expect(plan.pose).toEqual(['strike', 'charge']);
+    expect(plan.stances).toEqual(['windup', 'windup']);
+    expect(plan.knocked).toEqual([null, null]);
     expect(plan.tokens).toEqual([]);
+    expect(plan.scoreFly).toBe(false);
+    expect(plan.scorePop).toBe(false);
   });
 
-  it('winds up before impact', () => {
+  it('winds up, then starts lunging CONTACT_LEAD_MS before impact while the loser stays in windup', () => {
     const win = revealOf('STRIKE', 'CHARGE');
-    for (const elapsed of [0, T.WIN.impactMs - 1]) {
+    const impact = T.WIN.impactMs;
+    const lungeAt = impact - CONTACT_LEAD_MS;
+
+    for (const elapsed of [0, lungeAt - 1]) {
       const plan = planAt(win, elapsed);
       expect(plan.pose).toEqual(['strike', 'charge']);
-      expect(plan.stance).toBe('windup');
+      expect(plan.stances).toEqual(['windup', 'windup']);
+      expect(plan.knocked).toEqual([null, null]);
       expect(plan.impact).toBe(false);
       expect(plan.frozen).toBe(false);
       expect(plan.released).toBe(false);
       expect(plan.settled).toBe(false);
       expect(plan.impactSpark).toBe(false);
+      expect(plan.clashSpark).toBe(false);
+      expect(plan.scoreFly).toBe(false);
+      expect(plan.scorePop).toBe(false);
       expect(plan.flash).toBe('none');
       expect(plan.shake).toBe(false);
       expect(plan.tokens).toEqual([]);
     }
+
+    for (const elapsed of [lungeAt, impact - 1]) {
+      const plan = planAt(win, elapsed);
+      expect(plan.pose).toEqual(['strike', 'charge']);
+      expect(plan.stances).toEqual(['lunge', 'windup']);
+      expect(plan.knocked).toEqual([null, null]);
+      expect(plan.impact).toBe(false);
+      expect(plan.frozen).toBe(false);
+      expect(plan.scoreFly).toBe(false);
+      expect(plan.impactSpark).toBe(false);
+    }
   });
 
-  it('freezes on impact with the winner striking a dizzy loser', () => {
+  it('shows both moves through the impact freeze, then knocks the losing CHARGE away at freezeEnd', () => {
     const win = revealOf('STRIKE', 'CHARGE');
     const impact = T.WIN.impactMs;
     const freezeEnd = T.WIN.freezeEndMs;
+    const tellMs = requireTellMs('WIN');
+    const midFreeze = Math.floor((impact + freezeEnd) / 2);
 
-    for (const elapsed of [impact, freezeEnd - 1]) {
+    for (const elapsed of [impact, midFreeze, freezeEnd - 1]) {
       const plan = planAt(win, elapsed);
       expect(plan.impact).toBe(true);
-      expect(plan.pose).toEqual(['strike', 'hit']);
-      expect(plan.stance).toBe('impact');
+      expect(plan.pose).toEqual(['strike', 'charge']);
+      expect(plan.pose.map(faceForPose)).toEqual(['fierce', 'fierce']);
+      expect(plan.stances).toEqual(['lunge', 'brace']);
+      expect(plan.knocked).toEqual([null, null]);
       expect(plan.frozen).toBe(true);
       expect(plan.impactSpark).toBe(true);
+      expect(plan.clashSpark).toBe(false);
       expect(plan.released).toBe(false);
       expect(plan.settled).toBe(false);
       expect(plan.flash).toBe('none');
       expect(plan.shake).toBe(false);
       expect(plan.tokens).toEqual([]);
+      expect(plan.scoreFly).toBe(true);
+      expect(plan.scorePop).toBe(false);
     }
 
-    const atFreezeEnd = planAt(win, freezeEnd);
-    expect(atFreezeEnd.frozen).toBe(false);
-    expect(atFreezeEnd.released).toBe(true);
-    expect(atFreezeEnd.impactSpark).toBe(false);
-    expect(atFreezeEnd.pose).toEqual(['strike', 'hit']);
-    expect(atFreezeEnd.settled).toBe(false);
-    expect(atFreezeEnd.tokens).toEqual([]);
+    for (const elapsed of [freezeEnd, Math.floor((freezeEnd + tellMs) / 2), tellMs - 1]) {
+      const plan = planAt(win, elapsed);
+      expect(plan.impact).toBe(true);
+      expect(plan.frozen).toBe(false);
+      expect(plan.released).toBe(true);
+      expect(plan.impactSpark).toBe(false);
+      expect(plan.pose).toEqual(['strike', 'hit']);
+      expect(plan.pose.map(faceForPose)).toEqual(['fierce', 'dizzy']);
+      expect(plan.stances).toEqual(['lunge', null]);
+      expect(plan.knocked).toEqual([null, 'CHARGE']);
+      expect(plan.settled).toBe(false);
+      expect(plan.tokens).toEqual([]);
+      expect(plan.scoreFly).toBe(true);
+      expect(plan.scorePop).toBe(false);
+    }
   });
 
   it('lands the new TELL token on NIMBUS exactly at tellMs', () => {
@@ -447,6 +615,8 @@ describe('WIN reveal plan (STRIKE vs CHARGE, no prior armed)', () => {
 
     const before = planAt(win, writeTell - 1);
     expect(before.pose).toEqual(['strike', 'hit']);
+    expect(before.stances).toEqual(['lunge', null]);
+    expect(before.knocked).toEqual([null, 'CHARGE']);
     expect(before.settled).toBe(false);
     expect(before.released).toBe(true);
     expect(before.tokens).toEqual([]);
@@ -455,26 +625,128 @@ describe('WIN reveal plan (STRIKE vs CHARGE, no prior armed)', () => {
     expect(boundary.config.revealMs - boundary.revealLeftMs).toBe(writeTell);
     const at = getRevealPlan(boundary);
     expect(at.pose).toEqual(['win', 'hit']);
-    expect(at.stance).toBe('impact');
+    expect(at.pose.map(faceForPose)).toEqual(['happy', 'dizzy']);
+    expect(at.stances).toEqual([null, null]);
+    expect(at.knocked).toEqual([null, 'CHARGE']);
     expect(at.settled).toBe(true);
     expect(at.released).toBe(true);
     expect(at.frozen).toBe(false);
     expect(at.tokens).toEqual([{ player: 0, action: 'STRIKE', phase: 'new', key: 'r1-new' }]);
+    expect(at.scoreFly).toBe(true);
+    expect(at.scorePop).toBe(false); // the score pops at impactMs + SCORE_POP_DELAY_MS, after tellMs
 
     const later = planAt(win, config.revealMs);
     expect(later.pose).toEqual(['win', 'hit']);
+    expect(later.stances).toEqual([null, null]);
+    expect(later.knocked).toEqual([null, 'CHARGE']);
     expect(later.settled).toBe(true);
     expect(later.tokens).toEqual([{ player: 0, action: 'STRIKE', phase: 'new', key: 'r1-new' }]);
+    expect(later.scorePop).toBe(true);
   });
 
-  it('never flashes or shakes on an ordinary WIN', () => {
+  it('never flashes or shakes on an ordinary WIN and follows the full timeline', () => {
     const win = revealOf('STRIKE', 'CHARGE');
+    const impact = T.WIN.impactMs;
+    const freezeEnd = T.WIN.freezeEndMs;
+    const lungeAt = impact - CONTACT_LEAD_MS;
+    const tellMs = requireTellMs('WIN');
+    const popAt = impact + SCORE_POP_DELAY_MS;
+
     for (let elapsed = 0; elapsed <= config.revealMs; elapsed += 20) {
       const plan = planAt(win, elapsed);
       expect(plan.flash).toBe('none');
       expect(plan.shake).toBe(false);
-      expect(plan.settled).toBe(elapsed >= requireTellMs('WIN'));
-      expect(plan.frozen).toBe(elapsed >= T.WIN.impactMs && elapsed < T.WIN.freezeEndMs);
+      expect(plan.settled).toBe(elapsed >= tellMs);
+      expect(plan.frozen).toBe(elapsed >= impact && elapsed < freezeEnd);
+      expect(plan.impact).toBe(elapsed >= impact);
+      expect(plan.scoreFly).toBe(elapsed >= impact);
+      expect(plan.scorePop).toBe(elapsed >= popAt);
+      if (elapsed < impact) {
+        expect(plan.pose).toEqual(['strike', 'charge']);
+        expect(plan.stances).toEqual([elapsed >= lungeAt ? 'lunge' : 'windup', 'windup']);
+        expect(plan.knocked).toEqual([null, null]);
+      } else if (elapsed < freezeEnd) {
+        expect(plan.pose).toEqual(['strike', 'charge']);
+        expect(plan.stances).toEqual(['lunge', 'brace']);
+        expect(plan.knocked).toEqual([null, null]);
+      } else if (elapsed < tellMs) {
+        expect(plan.pose).toEqual(['strike', 'hit']);
+        expect(plan.stances).toEqual(['lunge', null]);
+        expect(plan.knocked).toEqual([null, 'CHARGE']);
+      } else {
+        expect(plan.pose).toEqual(['win', 'hit']);
+        expect(plan.stances).toEqual([null, null]);
+        expect(plan.knocked).toEqual([null, 'CHARGE']);
+      }
+    }
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/*                            Score fly and pop                               */
+/* -------------------------------------------------------------------------- */
+
+describe('scoreFly and scorePop', () => {
+  const cases = [
+    { name: 'WIN for NIMBUS', outcome: 'WIN' as const, state: () => revealOf('STRIKE', 'CHARGE'), winner: 1 as const, winnerAction: 'STRIKE' as const, points: '+1' },
+    { name: 'WIN for EMBER', outcome: 'WIN' as const, state: () => revealOf('CHARGE', 'STRIKE'), winner: 2 as const, winnerAction: 'STRIKE' as const, points: '+1' },
+    { name: 'TELL for NIMBUS', outcome: 'TELL' as const, state: tellReveal, winner: 1 as const, winnerAction: 'STRIKE' as const, points: '+2' },
+    { name: 'READ for EMBER', outcome: 'READ' as const, state: readP1Reveal, winner: 2 as const, winnerAction: 'GUARD' as const, points: '+2' },
+    { name: 'READ for NIMBUS', outcome: 'READ' as const, state: readP2Reveal, winner: 1 as const, winnerAction: 'CHARGE' as const, points: '+2' },
+  ];
+
+  for (const c of cases) {
+    it(`flies ${c.points} from impact and pops the winner score at impactMs + SCORE_POP_DELAY_MS (${c.name})`, () => {
+      const state = c.state();
+      const impact = T[c.outcome].impactMs;
+      const freezeEnd = T[c.outcome].freezeEndMs;
+      const tellMs = requireTellMs(c.outcome);
+      const popAt = impact + SCORE_POP_DELAY_MS;
+
+      const base = planAt(state, impact);
+      expect(base.outcome).toBe(c.outcome);
+      expect(base.decisive).toBe(true);
+      expect(base.winner).toBe(c.winner);
+      expect(base.winnerAction).toBe(c.winnerAction);
+      expect(base.points).toBe(c.points);
+
+      for (const elapsed of [0, impact - 1]) {
+        const plan = planAt(state, elapsed);
+        expect(plan.impact).toBe(false);
+        expect(plan.scoreFly).toBe(false);
+        expect(plan.scorePop).toBe(false);
+      }
+      for (const elapsed of [impact, freezeEnd, tellMs, config.revealMs]) {
+        expect(planAt(state, elapsed).scoreFly).toBe(true);
+      }
+      for (const elapsed of [0, impact, popAt - 1]) {
+        expect(planAt(state, elapsed).scorePop).toBe(false);
+      }
+      for (const elapsed of [popAt, popAt + 1, config.revealMs]) {
+        expect(planAt(state, elapsed).scorePop).toBe(true);
+      }
+      // READ pops during the aftermath (before the new token lands); WIN and TELL pop after the token lands.
+      expect(planAt(state, tellMs).scorePop).toBe(popAt <= tellMs);
+      if (c.outcome === 'READ') {
+        expect(popAt).toBeLessThan(tellMs);
+      } else {
+        expect(popAt).toBeGreaterThan(tellMs);
+      }
+    });
+  }
+
+  it('never flies or pops a score for a CLASH or an inactive plan', () => {
+    const clash = revealOf('GUARD', 'GUARD');
+    for (let elapsed = 0; elapsed <= config.revealMs; elapsed += 20) {
+      const plan = planAt(clash, elapsed);
+      expect(plan.points).toBe('');
+      expect(plan.scoreFly).toBe(false);
+      expect(plan.scorePop).toBe(false);
+    }
+    for (const state of [fresh(), selectAction(selectAction(fresh(), 0, 'STRIKE'), 1, 'CHARGE')]) {
+      const plan = getRevealPlan(state);
+      expect(plan.scoreFly).toBe(false);
+      expect(plan.scorePop).toBe(false);
     }
   });
 });
@@ -512,7 +784,12 @@ describe('TELL reveal plan (armed STRIKE repeated and won)', () => {
     expect(plan.verbLine).toBe('STRIKE interrupts CHARGE');
     expect(plan.relation).toBe('STRIKE interrupts CHARGE');
     expect(plan.points).toBe('+2');
+    expect(plan.pose).toEqual(['strike', 'charge']);
+    expect(plan.stances).toEqual(['windup', 'windup']);
+    expect(plan.knocked).toEqual([null, null]);
     expect(plan.tokens).toEqual([{ player: 0, action: 'STRIKE', phase: 'armed', key: 'r2-tell-armed' }]);
+    expect(plan.scoreFly).toBe(false);
+    expect(plan.scorePop).toBe(false);
   });
 
   it('keeps the same armed icon on NIMBUS, switching armed to landed at impact', () => {
@@ -549,30 +826,53 @@ describe('TELL reveal plan (armed STRIKE repeated and won)', () => {
     }
   });
 
-  it('freezes with the tell flash and a shake, then celebrates after tellMs', () => {
+  it('freezes with the tell flash and a shake, then knocks the CHARGE away after freezeEnd', () => {
     const tell = tellReveal();
     const impact = T.TELL.impactMs;
     const freezeEnd = T.TELL.freezeEndMs;
     const writeTell = requireTellMs('TELL');
+    const lungeAt = impact - CONTACT_LEAD_MS;
+
+    const beforeLunge = planAt(tell, lungeAt - 1);
+    expect(beforeLunge.pose).toEqual(['strike', 'charge']);
+    expect(beforeLunge.stances).toEqual(['windup', 'windup']);
+    expect(beforeLunge.impact).toBe(false);
+    expect(beforeLunge.frozen).toBe(false);
+    expect(beforeLunge.flash).toBe('none');
+    expect(beforeLunge.shake).toBe(false);
+    expect(beforeLunge.scoreFly).toBe(false);
+
+    const atLunge = planAt(tell, lungeAt);
+    expect(atLunge.pose).toEqual(['strike', 'charge']);
+    expect(atLunge.stances).toEqual(['lunge', 'windup']);
+    expect(atLunge.impact).toBe(false);
 
     const beforeImpact = planAt(tell, impact - 1);
     expect(beforeImpact.pose).toEqual(['strike', 'charge']);
-    expect(beforeImpact.stance).toBe('windup');
+    expect(beforeImpact.stances).toEqual(['lunge', 'windup']);
+    expect(beforeImpact.knocked).toEqual([null, null]);
     expect(beforeImpact.impact).toBe(false);
     expect(beforeImpact.frozen).toBe(false);
     expect(beforeImpact.flash).toBe('none');
     expect(beforeImpact.shake).toBe(false);
+    expect(beforeImpact.scoreFly).toBe(false);
 
-    for (const elapsed of [impact, freezeEnd - 1]) {
+    const midFreeze = Math.floor((impact + freezeEnd) / 2);
+    for (const elapsed of [impact, midFreeze, freezeEnd - 1]) {
       const plan = planAt(tell, elapsed);
-      expect(plan.pose).toEqual(['strike', 'hit']);
-      expect(plan.stance).toBe('impact');
+      expect(plan.pose).toEqual(['strike', 'charge']);
+      expect(plan.pose.map(faceForPose)).toEqual(['fierce', 'fierce']);
+      expect(plan.stances).toEqual(['lunge', 'brace']);
+      expect(plan.knocked).toEqual([null, null]);
       expect(plan.frozen).toBe(true);
       expect(plan.flash).toBe('tell');
       expect(plan.shake).toBe(true);
       expect(plan.impactSpark).toBe(true);
+      expect(plan.clashSpark).toBe(false);
       expect(plan.settled).toBe(false);
       expect(plan.released).toBe(false);
+      expect(plan.scoreFly).toBe(true);
+      expect(plan.scorePop).toBe(false);
     }
 
     const atFreezeEnd = planAt(tell, freezeEnd);
@@ -582,31 +882,69 @@ describe('TELL reveal plan (armed STRIKE repeated and won)', () => {
     expect(atFreezeEnd.shake).toBe(false);
     expect(atFreezeEnd.impactSpark).toBe(false);
     expect(atFreezeEnd.pose).toEqual(['strike', 'hit']);
+    expect(atFreezeEnd.stances).toEqual(['lunge', null]);
+    expect(atFreezeEnd.knocked).toEqual([null, 'CHARGE']);
+    expect(atFreezeEnd.settled).toBe(false);
 
     const justBeforeTell = planAt(tell, writeTell - 1);
     expect(justBeforeTell.pose).toEqual(['strike', 'hit']);
+    expect(justBeforeTell.stances).toEqual(['lunge', null]);
+    expect(justBeforeTell.knocked).toEqual([null, 'CHARGE']);
     expect(justBeforeTell.settled).toBe(false);
     expect(justBeforeTell.released).toBe(true);
 
     expect(atElapsed(tell, writeTell).config.revealMs - atElapsed(tell, writeTell).revealLeftMs).toBe(writeTell);
     const atTell = planAt(tell, writeTell);
     expect(atTell.pose).toEqual(['win', 'hit']);
+    expect(atTell.pose.map(faceForPose)).toEqual(['happy', 'dizzy']);
+    expect(atTell.stances).toEqual([null, null]);
+    expect(atTell.knocked).toEqual([null, 'CHARGE']);
     expect(atTell.settled).toBe(true);
     expect(atTell.frozen).toBe(false);
     expect(atTell.flash).toBe('none');
     expect(atTell.shake).toBe(false);
-    expect(planAt(tell, config.revealMs).pose).toEqual(['win', 'hit']);
+    expect(atTell.scoreFly).toBe(true);
+    expect(atTell.scorePop).toBe(false); // impactMs + SCORE_POP_DELAY_MS is after tellMs for TELL
+
+    const atEnd = planAt(tell, config.revealMs);
+    expect(atEnd.pose).toEqual(['win', 'hit']);
+    expect(atEnd.stances).toEqual([null, null]);
+    expect(atEnd.knocked).toEqual([null, 'CHARGE']);
+    expect(atEnd.tokens).toEqual([{ player: 0, action: 'STRIKE', phase: 'landed', key: 'r2-tell-landed' }]);
+    expect(atEnd.scorePop).toBe(true);
   });
 
-  it('flashes and shakes only while frozen', () => {
+  it('flashes, shakes and keeps both moves visible only while frozen', () => {
     const tell = tellReveal();
+    const impact = T.TELL.impactMs;
+    const freezeEnd = T.TELL.freezeEndMs;
+    const tellMs = requireTellMs('TELL');
+    const lungeAt = impact - CONTACT_LEAD_MS;
+
     for (let elapsed = 0; elapsed <= config.revealMs; elapsed += 10) {
       const plan = planAt(tell, elapsed);
-      const expectFrozen = elapsed >= T.TELL.impactMs && elapsed < T.TELL.freezeEndMs;
+      const expectFrozen = elapsed >= impact && elapsed < freezeEnd;
       expect(plan.frozen).toBe(expectFrozen);
       expect(plan.flash).toBe(expectFrozen ? 'tell' : 'none');
       expect(plan.shake).toBe(expectFrozen);
       expect(plan.impactSpark).toBe(expectFrozen);
+      if (elapsed < impact) {
+        expect(plan.pose).toEqual(['strike', 'charge']);
+        expect(plan.stances).toEqual([elapsed >= lungeAt ? 'lunge' : 'windup', 'windup']);
+        expect(plan.knocked).toEqual([null, null]);
+      } else if (elapsed < freezeEnd) {
+        expect(plan.pose).toEqual(['strike', 'charge']);
+        expect(plan.stances).toEqual(['lunge', 'brace']);
+        expect(plan.knocked).toEqual([null, null]);
+      } else if (elapsed < tellMs) {
+        expect(plan.pose).toEqual(['strike', 'hit']);
+        expect(plan.stances).toEqual(['lunge', null]);
+        expect(plan.knocked).toEqual([null, 'CHARGE']);
+      } else {
+        expect(plan.pose).toEqual(['win', 'hit']);
+        expect(plan.stances).toEqual([null, null]);
+        expect(plan.knocked).toEqual([null, 'CHARGE']);
+      }
     }
   });
 });
@@ -644,31 +982,74 @@ describe('READ reveal plan (P1 armed STRIKE then repeated into P2 GUARD)', () =>
     expect(plan.verbLine).toBe('GUARD blocks STRIKE');
     expect(plan.relation).toBe('GUARD blocks STRIKE');
     expect(plan.points).toBe('+2');
+    expect(plan.pose).toEqual(['strike', 'guard']);
+    expect(plan.stances).toEqual(['windup', 'windup']);
+    expect(plan.knocked).toEqual([null, null]);
     expect(plan.tokens).toEqual([{ player: 0, action: 'STRIKE', phase: 'armed', key: 'r2-old' }]);
+    expect(plan.scoreFly).toBe(false);
+    expect(plan.scorePop).toBe(false);
   });
 
-  it('winds up with the repeated armed move before impact', () => {
+  it('winds up, then lunges EMBER CONTACT_LEAD_MS before impact while NIMBUS stays in windup', () => {
     const read = readP1Reveal();
+    const impact = T.READ.impactMs;
+    const lungeAt = impact - CONTACT_LEAD_MS;
+
     const before = planAt(read, 0);
     expect(before.pose).toEqual(['strike', 'guard']);
-    expect(before.stance).toBe('windup');
+    expect(before.stances).toEqual(['windup', 'windup']);
+    expect(before.knocked).toEqual([null, null]);
     expect(before.impact).toBe(false);
     expect(before.frozen).toBe(false);
+    expect(before.scoreFly).toBe(false);
     expect(before.tokens).toEqual([{ player: 0, action: 'STRIKE', phase: 'armed', key: 'r2-old' }]);
 
-    expect(planAt(read, T.READ.impactMs - 1).tokens).toEqual([
-      { player: 0, action: 'STRIKE', phase: 'armed', key: 'r2-old' },
-    ]);
+    expect(planAt(read, lungeAt - 1).stances).toEqual(['windup', 'windup']);
+    expect(planAt(read, lungeAt).stances).toEqual(['windup', 'lunge']);
+
+    const beforeImpact = planAt(read, impact - 1);
+    expect(beforeImpact.pose).toEqual(['strike', 'guard']);
+    expect(beforeImpact.stances).toEqual(['windup', 'lunge']);
+    expect(beforeImpact.knocked).toEqual([null, null]);
+    expect(beforeImpact.impact).toBe(false);
+    expect(beforeImpact.frozen).toBe(false);
+    expect(beforeImpact.scoreFly).toBe(false);
+    expect(beforeImpact.tokens).toEqual([{ player: 0, action: 'STRIKE', phase: 'armed', key: 'r2-old' }]);
+  });
+
+  it('keeps both played moves visible through the whole READ freeze', () => {
+    const read = readP1Reveal();
+    const impact = T.READ.impactMs;
+    const freezeEnd = T.READ.freezeEndMs;
+    const midFreeze = Math.floor((impact + freezeEnd) / 2);
+
+    for (const elapsed of [impact, midFreeze, freezeEnd - 1]) {
+      const plan = planAt(read, elapsed);
+      expect(plan.pose).toEqual(['strike', 'guard']);
+      expect(plan.pose.map(faceForPose)).toEqual(['fierce', 'fierce']); // no dizzy loser during the freeze
+      expect(plan.stances).toEqual(['brace', 'lunge']);
+      expect(plan.knocked).toEqual([null, null]);
+      expect(plan.impact).toBe(true);
+      expect(plan.frozen).toBe(true);
+      expect(plan.impactSpark).toBe(true);
+      expect(plan.clashSpark).toBe(false);
+      expect(plan.scoreFly).toBe(true);
+      expect(plan.scorePop).toBe(false);
+      expect(plan.settled).toBe(false);
+      expect(plan.released).toBe(false);
+    }
   });
 
   it('shatters the loser arming token at impact before the winner token lands', () => {
     const read = readP1Reveal();
     const impact = T.READ.impactMs;
+    const freezeEnd = T.READ.freezeEndMs;
     const writeTell = requireTellMs('READ');
 
     const atImpact = planAt(read, impact);
-    expect(atImpact.pose).toEqual(['hit', 'guard']);
-    expect(atImpact.stance).toBe('impact');
+    expect(atImpact.pose).toEqual(['strike', 'guard']);
+    expect(atImpact.stances).toEqual(['brace', 'lunge']);
+    expect(atImpact.knocked).toEqual([null, null]);
     expect(atImpact.impactSpark).toBe(true);
     expect(atImpact.tokens).toEqual([{ player: 0, action: 'STRIKE', phase: 'shatter', key: 'r2-old' }]);
     // The token being shattered is the loser's armed action on the loser's seat.
@@ -679,45 +1060,98 @@ describe('READ reveal plan (P1 armed STRIKE then repeated into P2 GUARD)', () =>
     expect(planAt(read, impact + TELL_SHATTER_MS - 1).tokens).toEqual([
       { player: 0, action: 'STRIKE', phase: 'shatter', key: 'r2-old' },
     ]);
-    // Shatter finished, but the winner's token has not landed yet.
+    // The shatter overlaps the start of the release; it finishes before the new token lands.
+    expect(planAt(read, freezeEnd).tokens).toEqual([{ player: 0, action: 'STRIKE', phase: 'shatter', key: 'r2-old' }]);
     expect(planAt(read, impact + TELL_SHATTER_MS).tokens).toEqual([]);
     expect(planAt(read, writeTell - 1).tokens).toEqual([]);
     expect(planAt(read, writeTell - 1).settled).toBe(false);
     expect(planAt(read, writeTell - 1).tokens.some((token) => token.phase === 'new')).toBe(false);
   });
 
-  it('lands the new GUARD token on EMBER exactly at tellMs and removes the old one', () => {
+  it('knocks the losing STRIKE away at freezeEnd, then settles into hit+win at tellMs', () => {
     const read = readP1Reveal();
+    const impact = T.READ.impactMs;
+    const freezeEnd = T.READ.freezeEndMs;
     const writeTell = requireTellMs('READ');
+    const popAt = impact + SCORE_POP_DELAY_MS;
+
+    for (const elapsed of [freezeEnd, Math.floor((freezeEnd + writeTell) / 2), writeTell - 1]) {
+      const plan = planAt(read, elapsed);
+      expect(plan.impact).toBe(true);
+      expect(plan.frozen).toBe(false);
+      expect(plan.released).toBe(true);
+      expect(plan.impactSpark).toBe(false);
+      expect(plan.pose).toEqual(['hit', 'guard']); // NIMBUS hit, EMBER still holding GUARD
+      expect(plan.pose.map(faceForPose)).toEqual(['dizzy', 'fierce']);
+      expect(plan.stances).toEqual([null, 'lunge']);
+      expect(plan.knocked).toEqual(['STRIKE', null]);
+      expect(plan.settled).toBe(false);
+      expect(plan.scoreFly).toBe(true);
+      expect(plan.scorePop).toBe(elapsed >= popAt);
+    }
+    // READ pops during the aftermath, before tellMs.
+    expect(popAt).toBeLessThan(writeTell);
+    expect(planAt(read, freezeEnd).scorePop).toBe(false);
+    expect(planAt(read, popAt - 1).scorePop).toBe(false);
+    expect(planAt(read, popAt).scorePop).toBe(true);
 
     const boundary = atElapsed(read, writeTell);
     expect(boundary.config.revealMs - boundary.revealLeftMs).toBe(writeTell);
     const at = getRevealPlan(boundary);
     expect(at.pose).toEqual(['hit', 'win']);
+    expect(at.pose.map(faceForPose)).toEqual(['dizzy', 'happy']);
+    expect(at.stances).toEqual([null, null]);
+    expect(at.knocked).toEqual(['STRIKE', null]);
     expect(at.settled).toBe(true);
+    expect(at.scoreFly).toBe(true);
+    expect(at.scorePop).toBe(true);
     expect(at.tokens).toEqual([{ player: 1, action: 'GUARD', phase: 'new', key: 'r2-new' }]);
     expect(at.tokens.some((token) => token.player === 0 || token.phase === 'shatter')).toBe(false);
 
     for (const elapsed of [writeTell, writeTell + 300, config.revealMs]) {
       const later = planAt(read, elapsed);
       expect(later.pose).toEqual(['hit', 'win']);
+      expect(later.stances).toEqual([null, null]);
+      expect(later.knocked).toEqual(['STRIKE', null]);
       expect(later.settled).toBe(true);
       expect(later.tokens).toEqual([{ player: 1, action: 'GUARD', phase: 'new', key: 'r2-new' }]);
     }
   });
 
-  it('freezes with the READ flash and never lands a token early', () => {
+  it('freezes with the READ flash, pops the score after the freeze and never lands a token early', () => {
     const read = readP1Reveal();
+    const impact = T.READ.impactMs;
+    const freezeEnd = T.READ.freezeEndMs;
     const writeTell = requireTellMs('READ');
+    const popAt = impact + SCORE_POP_DELAY_MS;
     let sawNew = false;
+
     for (let elapsed = 0; elapsed <= config.revealMs; elapsed += 10) {
       const plan = planAt(read, elapsed);
-      const expectFrozen = elapsed >= T.READ.impactMs && elapsed < T.READ.freezeEndMs;
+      const expectFrozen = elapsed >= impact && elapsed < freezeEnd;
       expect(plan.frozen).toBe(expectFrozen);
       expect(plan.flash).toBe(expectFrozen ? 'read' : 'none');
       expect(plan.shake).toBe(expectFrozen);
       expect(plan.impactSpark).toBe(expectFrozen);
       expect(plan.settled).toBe(elapsed >= writeTell);
+      expect(plan.scoreFly).toBe(elapsed >= impact);
+      expect(plan.scorePop).toBe(elapsed >= popAt);
+      if (elapsed < impact) {
+        expect(plan.pose).toEqual(['strike', 'guard']);
+        expect(plan.knocked).toEqual([null, null]);
+      } else if (elapsed < freezeEnd) {
+        expect(plan.pose).toEqual(['strike', 'guard']);
+        expect(plan.stances).toEqual(['brace', 'lunge']);
+        expect(plan.knocked).toEqual([null, null]);
+      } else if (elapsed < writeTell) {
+        expect(plan.pose).toEqual(['hit', 'guard']);
+        expect(plan.stances).toEqual([null, 'lunge']);
+        expect(plan.knocked).toEqual(['STRIKE', null]);
+      } else {
+        expect(plan.pose).toEqual(['hit', 'win']);
+        expect(plan.stances).toEqual([null, null]);
+        expect(plan.knocked).toEqual(['STRIKE', null]);
+      }
       if (plan.tokens.some((token) => token.phase === 'new')) {
         expect(elapsed).toBeGreaterThanOrEqual(writeTell);
         sawNew = true;
@@ -726,17 +1160,9 @@ describe('READ reveal plan (P1 armed STRIKE then repeated into P2 GUARD)', () =>
       }
     }
     expect(sawNew).toBe(true);
-  });
-
-  it('holds hit+guard while frozen and through the aftermath, then EMBER celebrates', () => {
-    const read = readP1Reveal();
-    const writeTell = requireTellMs('READ');
-    for (const elapsed of [T.READ.impactMs, T.READ.freezeEndMs - 1]) {
-      expect(planAt(read, elapsed).pose).toEqual(['hit', 'guard']);
-    }
-    expect(planAt(read, T.READ.freezeEndMs).pose).toEqual(['hit', 'guard']);
-    expect(planAt(read, writeTell - 1).pose).toEqual(['hit', 'guard']);
-    expect(planAt(read, writeTell).pose).toEqual(['hit', 'win']);
+    expect(planAt(read, popAt).scorePop).toBe(true);
+    expect(planAt(read, popAt - 1).scorePop).toBe(false);
+    expect(popAt).toBeLessThan(writeTell);
   });
 });
 
@@ -770,20 +1196,60 @@ describe('READ with the armed player on P2', () => {
     expect(plan.points).toBe('+2');
     expect(plan.verbLine).toBe('CHARGE breaks GUARD');
     expect(plan.pose).toEqual(['charge', 'guard']);
+    expect(plan.stances).toEqual(['windup', 'windup']);
+    expect(plan.knocked).toEqual([null, null]);
     expect(plan.tokens).toEqual([{ player: 1, action: 'GUARD', phase: 'armed', key: 'r2-old' }]);
 
-    const atImpact = planAt(read, T.READ.impactMs);
-    // P1 (winner, seat 0) lands CHARGE while P2 (loser, seat 1) is hit.
-    expect(atImpact.pose).toEqual(['charge', 'hit']);
-    expect(atImpact.tokens).toEqual([{ player: 1, action: 'GUARD', phase: 'shatter', key: 'r2-old' }]);
-    expect(atImpact.tokens[0]?.action).toBe(atImpact.loserAction);
-    expect(atImpact.tokens[0]?.player).toBe(1);
+    const impact = T.READ.impactMs;
+    const freezeEnd = T.READ.freezeEndMs;
+    const lungeAt = impact - CONTACT_LEAD_MS;
+    expect(planAt(read, lungeAt - 1).stances).toEqual(['windup', 'windup']);
+    expect(planAt(read, lungeAt).stances).toEqual(['lunge', 'windup']);
+
+    // Freeze: both moves stay visible; NIMBUS lunges with CHARGE while EMBER braces with GUARD.
+    for (const elapsed of [impact, Math.floor((impact + freezeEnd) / 2), freezeEnd - 1]) {
+      const frozen = planAt(read, elapsed);
+      expect(frozen.pose).toEqual(['charge', 'guard']);
+      expect(frozen.pose.map(faceForPose)).toEqual(['fierce', 'fierce']);
+      expect(frozen.stances).toEqual(['lunge', 'brace']);
+      expect(frozen.knocked).toEqual([null, null]);
+      expect(frozen.frozen).toBe(true);
+      expect(frozen.impactSpark).toBe(true);
+      expect(frozen.scoreFly).toBe(true);
+      expect(frozen.scorePop).toBe(false);
+      expect(frozen.tokens).toEqual([{ player: 1, action: 'GUARD', phase: 'shatter', key: 'r2-old' }]);
+      expect(frozen.tokens[0]?.action).toBe(frozen.loserAction);
+      expect(frozen.tokens[0]?.player).toBe(1);
+    }
+
+    // Release at freezeEnd: EMBER is knocked into 'hit' as GUARD cracks away; NIMBUS still lunging.
+    const atFreezeEnd = planAt(read, freezeEnd);
+    expect(atFreezeEnd.pose).toEqual(['charge', 'hit']);
+    expect(atFreezeEnd.pose.map(faceForPose)).toEqual(['fierce', 'dizzy']);
+    expect(atFreezeEnd.stances).toEqual(['lunge', null]);
+    expect(atFreezeEnd.knocked).toEqual([null, 'GUARD']);
+    expect(atFreezeEnd.frozen).toBe(false);
+    expect(atFreezeEnd.released).toBe(true);
+    expect(atFreezeEnd.settled).toBe(false);
+    expect(atFreezeEnd.impactSpark).toBe(false);
+
+    // The old token finishes shattering at impact + TELL_SHATTER_MS, well before tellMs.
+    expect(planAt(read, impact + TELL_SHATTER_MS - 1).tokens).toEqual([
+      { player: 1, action: 'GUARD', phase: 'shatter', key: 'r2-old' },
+    ]);
+    expect(planAt(read, impact + TELL_SHATTER_MS).tokens).toEqual([]);
 
     const writeTell = requireTellMs('READ');
     expect(planAt(read, writeTell - 1).tokens).toEqual([]);
+    expect(planAt(read, writeTell - 1).pose).toEqual(['charge', 'hit']);
     const landed = planAt(read, writeTell);
     expect(landed.pose).toEqual(['win', 'hit']);
+    expect(landed.pose.map(faceForPose)).toEqual(['happy', 'dizzy']);
+    expect(landed.stances).toEqual([null, null]);
+    expect(landed.knocked).toEqual([null, 'GUARD']);
     expect(landed.settled).toBe(true);
+    // READ scorePop lands at impactMs + SCORE_POP_DELAY_MS, before tellMs.
+    expect(landed.scorePop).toBe(true);
     expect(landed.tokens).toEqual([{ player: 0, action: 'CHARGE', phase: 'new', key: 'r2-new' }]);
     expect(landed.tokens[0]?.action).toBe(landed.winnerAction);
     expect(landed.tokens[0]?.player).toBe(0);
@@ -945,9 +1411,7 @@ describe('revealAnnouncement', () => {
     expect(read.scores).toEqual([1, 2]);
     const plan = getRevealPlan(atElapsed(read, requireTellMs('READ')));
     const text = revealAnnouncement(plan, read, names);
-    expect(text).toBe(
-      "Read! EMBER caught NIMBUS's repeat for two. GUARD blocks STRIKE. Score: NIMBUS 1, EMBER 2.",
-    );
+    expect(text).toBe("Read! EMBER caught NIMBUS's repeat for two. GUARD blocks STRIKE. Score: NIMBUS 1, EMBER 2.");
     expect(text).toMatch(/read!/i);
     expect(text).toContain('Score: NIMBUS 1, EMBER 2.');
   });

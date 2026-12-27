@@ -106,7 +106,8 @@ test.describe('TELL booth flows', () => {
 
     // Finish: P1 repeats CHARGE (S), P2 plays GUARD (L) -> P1 TELL +2 -> 5 points.
     expect(await playOneRound(page, 'KeyS', 'KeyL')).toContain('TELL! P1 repeated the armed move');
-    await page.waitForSelector(T.result, { timeout: 5000 });
+    // Reveal remainder plus the 1.5 s winner celebration before the initials panel mounts.
+    await page.waitForSelector(T.result, { timeout: 8000 });
     await expect(page.getByTestId('result-title')).toHaveText('PLAYER 1 TAKES IT');
     await expect(page.getByTestId('result-score-p1')).toHaveText('5');
     await expect(page.getByTestId('result-score-p2')).toHaveText('2');
@@ -412,7 +413,7 @@ test.describe('TELL booth flows', () => {
     await context.close();
   });
 
-  test('Paper Sky duel: fight poses, three-item READ banner, on-character TELL tokens', async ({ page }) => {
+  test('Paper Sky duel: contact, READ banner without +2, flying score, clash bounce, celebration skip and result', async ({ page }) => {
     await startDuel(page);
 
     // One timer only; both fighters idle and no token before the first lock.
@@ -421,7 +422,7 @@ test.describe('TELL booth flows', () => {
     await expect(page.getByTestId('fighter-p2')).toHaveAttribute('data-pose', 'idle');
     await expect(page.locator('[data-testid^="tell-token-"]')).toHaveCount(0);
 
-    // Round 1: both GUARD (D, L) -> CLASH. The lock beat shows the identical locked pose.
+    // Round 1: both GUARD (D, L) -> CLASH. Both bump back surprised, never dizzy; no flying score.
     await page.waitForSelector(T.arenaChoose, { timeout: 8000 });
     await page.keyboard.press('KeyD');
     await expect(page.getByTestId('panel-p1').getByTestId('status-locked')).toBeVisible();
@@ -432,56 +433,77 @@ test.describe('TELL booth flows', () => {
     await page.waitForSelector(T.arenaReveal, { timeout: 3000 });
     await expect(page.getByTestId('banner-headline')).toHaveText('CLASH!', { timeout: 2000 });
     await expect(page.getByTestId('banner-verb')).toContainText('Same move');
-    await expect(page.getByTestId('banner-points')).toHaveCount(0);
-    await expect(page.getByTestId('fighter-p1')).toHaveAttribute('data-pose', 'hit', { timeout: 2000 });
+    await expect(page.getByTestId('score-fly')).toHaveCount(0);
+    await expect(page.getByTestId('fighter-p1')).toHaveAttribute('data-pose', 'bump', { timeout: 3000 });
+    await expect(page.getByTestId('fighter-p1')).toHaveAttribute('data-face', 'surprised');
+    await expect(page.getByTestId('fighter-p2')).toHaveAttribute('data-face', 'surprised');
+    await expect(page.locator('[data-testid="fighter-p1"][data-face="dizzy"], [data-testid="fighter-p2"][data-face="dizzy"]')).toHaveCount(0);
 
-    // Round 2: P1 STRIKE (A), P2 CHARGE (K) -> normal win; a new TELL STRIKE lands on Nimbus.
+    // Round 2: P1 STRIKE (A), P2 CHARGE (K) -> normal win; +1 flies to Nimbus, then a new TELL STRIKE lands.
     await page.waitForSelector(T.arenaChoose, { timeout: 6000 });
     await page.keyboard.press('KeyA');
     await page.keyboard.press('KeyK');
     await page.waitForSelector(T.arenaReveal, { timeout: 3000 });
     await expect(page.getByTestId('banner-headline')).toHaveText('NIMBUS +1', { timeout: 2000 });
     await expect(page.getByTestId('banner-verb')).toContainText('STRIKE interrupts CHARGE');
+    await expect(page.getByTestId('score-fly')).toHaveAttribute('data-points', '+1', { timeout: 2000 });
+    await expect(page.getByTestId('score-fly')).toHaveAttribute('data-player', 'p1');
+    await expect(page.getByTestId('score-fly')).toHaveClass(/pd-fly--p1/);
+    await expect(page.getByTestId('panel-p1')).toHaveAttribute('data-pulse', 'true', { timeout: 3000 });
     await expect(page.getByTestId('tell-token-p1')).toHaveAttribute('data-action', 'STRIKE', { timeout: 3000 });
     await expect(page.getByTestId('panel-p1').getByTestId('tell-badge')).toContainText('STRIKE');
 
-    // Round 3: P1 repeats STRIKE (A) against P2 CHARGE (K) -> TELL, the armed icon stays on Nimbus.
+    // Round 3: P1 repeats STRIKE (A) against P2 CHARGE (K) -> TELL +2 flies to Nimbus; no +2 in the banner.
     await page.waitForSelector(T.arenaChoose, { timeout: 6000 });
     await page.keyboard.press('KeyA');
     await page.keyboard.press('KeyK');
     await page.waitForSelector(T.arenaReveal, { timeout: 3000 });
     await expect(page.getByTestId('banner-headline')).toHaveText('TELL!', { timeout: 2000 });
     await expect(page.getByTestId('banner-verb')).toContainText('STRIKE interrupts CHARGE');
-    await expect(page.getByTestId('banner-points')).toHaveText('+2');
+    await expect(page.locator('[data-testid="banner-points"]')).toHaveCount(0);
+    await expect(page.getByTestId('score-fly')).toHaveAttribute('data-points', '+2', { timeout: 2000 });
+    await expect(page.getByTestId('score-fly')).toHaveAttribute('data-player', 'p1');
     await expect(page.getByTestId('tell-token-p1')).toHaveAttribute('data-action', 'STRIKE');
 
-    // Round 4: P1 repeats STRIKE (A), P2 switches to GUARD (L) -> READ! +2.
+    // Round 4: P1 repeats STRIKE (A), P2 switches to GUARD (L) -> READ! +2; the banner has only READ! + verb.
     await page.waitForSelector(T.arenaChoose, { timeout: 6000 });
     await page.keyboard.press('KeyA');
     await page.keyboard.press('KeyL');
     await page.waitForSelector(T.arenaReveal, { timeout: 3000 });
     await expect(page.getByTestId('reveal-banner')).toHaveAttribute('data-outcome', 'read', { timeout: 2000 });
     const readBanner = page.getByTestId('reveal-banner');
-    await expect(readBanner.locator('> *')).toHaveCount(3);
+    await expect(readBanner.locator('> *')).toHaveCount(2);
     const readItems = await readBanner.evaluate((el) =>
       Array.from(el.children)
         .map((child) => (child.textContent ?? '').replace(/\s+/g, ' ').trim())
         .join(' | '),
     );
-    expect(readItems).toBe('READ! | GUARD blocks STRIKE | +2');
-    await expect(page.getByTestId('banner-points')).toHaveText('+2');
-    // The armed STRIKE icon shatters on the loser, then GUARD becomes Ember's armed TELL.
+    expect(readItems).toBe('READ! | GUARD blocks STRIKE');
+    await expect(page.locator('[data-testid="banner-points"]')).toHaveCount(0);
+    await expect(page.getByTestId('score-fly')).toHaveAttribute('data-points', '+2', { timeout: 2000 });
+    await expect(page.getByTestId('score-fly')).toHaveAttribute('data-player', 'p2');
+    await expect(page.getByTestId('score-fly')).toHaveClass(/pd-fly--p2/);
+    // The losing STRIKE prop is knocked/cracked away after the freeze; the armed icon shatters and GUARD arms for Ember.
+    await page.waitForSelector('[data-testid="fighter-p1"] [data-knocked="true"]', { state: 'attached', timeout: 3000 });
     await expect(page.getByTestId('fighter-p2')).toHaveAttribute('data-pose', 'win', { timeout: 3000 });
     await expect(page.getByTestId('tell-token-p2')).toHaveAttribute('data-action', 'GUARD', { timeout: 3000 });
     // Round loss is the dizzy face, never X eyes; X eyes are reserved for the final match loss.
     await expect(page.getByTestId('fighter-p1')).toHaveAttribute('data-face', 'dizzy');
-    await expect(page.locator('[data-testid="fighter-p1"] [data-face="x"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="fighter-p1"][data-face="x"]')).toHaveCount(0);
 
     // Round 5: P1 CHARGE (S) breaks P2's repeated armed GUARD (L) -> READ, P1 takes the match 5-2.
+    // Match end: winner celebrates large for ~1.5 s with NIMBUS WINS; any key skips to the initials panel.
     await page.waitForSelector(T.arenaChoose, { timeout: 6000 });
     await page.keyboard.press('KeyS');
     await page.keyboard.press('KeyL');
-    await page.waitForSelector(T.result, { timeout: 8000 });
+    await page.waitForSelector('[data-testid="match-celebration"]', { timeout: 8000 });
+    await expect(page.getByTestId('celebration-title')).toHaveText('NIMBUS WINS');
+    await expect(page.locator('[data-testid="celebration-winner"] [data-pose="win"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid="celebration-loser"] [data-pose="lost"]')).toHaveAttribute('data-face', 'x');
+    await expect(page.getByTestId('duel-result')).toHaveCount(0);
+    await page.keyboard.press('KeyX');
+    await page.waitForSelector(T.result, { timeout: 2500 });
+    await expect(page.getByTestId('match-celebration')).toHaveCount(0);
     await expect(page.getByTestId('result-title')).toHaveText('PLAYER 1 TAKES IT');
     await expect(page.getByTestId('result-score-p1')).toHaveText('5');
     await expect(page.getByTestId('result-score-p2')).toHaveText('2');
