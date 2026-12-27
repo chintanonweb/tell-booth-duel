@@ -117,13 +117,25 @@ describe('Analyst bot', () => {
       bot.choose({ round: 3, playerLast: 'CHARGE', botLast: 'STRIKE', playerArmed: 'CHARGE', botArmed: null }),
     ).toBe(counterOf('CHARGE'));
     expect(
-      bot.choose({ round: 3, playerLast: 'STRIKE', botLast: 'STRIKE', playerArmed: null, botArmed: null }),
+      bot.choose({ round: 3, playerLast: 'STRIKE', botLast: 'CHARGE', playerArmed: null, botArmed: null }),
     ).toBe(counterOf('STRIKE'));
+  });
+
+  it('breaks a clash chain by repeating its own last move after a clash', () => {
+    // playerLast === botLast means the previous round was a clash with that move.
+    for (const move of ['STRIKE', 'CHARGE', 'GUARD'] as const) {
+      const bot = new AnalystBot(always(0.9), 0.22);
+      const action = bot.choose({ round: 4, playerLast: move, botLast: move, playerArmed: null, botArmed: null });
+      expect(action).toBe(move);
+      // A counter-last player answers `move` with counterOf(move), which is never `move`,
+      // so the next round cannot be another clash.
+      expect(counterOf(move)).not.toBe(action);
+    }
   });
 
   it('explores randomly when the roll is under epsilon', () => {
     const bot = new AnalystBot(always(0.1), 0.22);
-    const action = bot.choose({ round: 1, playerLast: 'STRIKE', botLast: 'STRIKE', playerArmed: 'STRIKE', botArmed: null });
+    const action = bot.choose({ round: 1, playerLast: 'STRIKE', botLast: 'GUARD', playerArmed: 'STRIKE', botArmed: null });
     expect(['STRIKE', 'CHARGE', 'GUARD']).toContain(action);
   });
 
@@ -283,5 +295,47 @@ describe('analyzeTells', () => {
         expect(actions).toContain(r.p2);
       }
     }
+  });
+});
+
+
+describe('clash chains and difficulty order (1,000-seed simulation)', () => {
+  const STAGE_TARGET: Record<'ROOKIE' | 'ANALYST' | 'HOUSE', number> = { ROOKIE: 2, ANALYST: 3, HOUSE: 4 };
+
+  function clashChainRate(botId: 'ROOKIE' | 'ANALYST' | 'HOUSE', policyName: 'counterLast' | 'random', seeds = 1000): number {
+    let looping = 0;
+    for (let seed = 1; seed <= seeds; seed += 1) {
+      const { state } = playModelMatch(botId, POLICIES[policyName]!, { seed, target: STAGE_TARGET[botId], timeCapMs: 60_000 });
+      let run = 0;
+      let maxRun = 0;
+      for (const rec of state.history) {
+        run = rec.outcome === 'CLASH' ? run + 1 : 0;
+        if (run > maxRun) maxRun = run;
+      }
+      if (maxRun >= 5) looping += 1;
+    }
+    return looping / seeds;
+  }
+
+  it('keeps 5+ clashes in a row under 3% of matches for counter-last and random players against every bot', () => {
+    for (const botId of ['ROOKIE', 'ANALYST', 'HOUSE'] as const) {
+      for (const policy of ['counterLast', 'random'] as const) {
+        const rate = clashChainRate(botId, policy);
+        expect(rate, `${botId} vs ${policy}`).toBeLessThan(0.03);
+      }
+    }
+  });
+
+  it('keeps the difficulty order Rookie < Analyst < House for a random player', () => {
+    const rates = (['ROOKIE', 'ANALYST', 'HOUSE'] as const).map((botId) => {
+      let wins = 0;
+      for (let seed = 1; seed <= 1000; seed += 1) {
+        const { state } = playModelMatch(botId, POLICIES.random!, { seed, target: STAGE_TARGET[botId], timeCapMs: 60_000 });
+        if (state.winner === 1) wins += 1;
+      }
+      return wins / 1000;
+    });
+    expect(rates[0]).toBeGreaterThan(rates[1]!);
+    expect(rates[1]).toBeGreaterThan(rates[2]!);
   });
 });
