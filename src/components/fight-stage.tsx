@@ -181,6 +181,7 @@ export function FightStage({
               pose={poses[1]}
               stance={stances[1]}
               knockedAction={knocked[1]}
+              bot={sides[1].bot ?? null}
               tokens={tokens.filter((t) => t.player === 1)}
               testId="fighter-p2"
             />

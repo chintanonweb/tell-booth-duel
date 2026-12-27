@@ -1,5 +1,5 @@
 import type { ReactNode, SVGProps } from 'react';
-import type { Action } from '../game/types';
+import type { Action, BotId } from '../game/types';
 import {
   faceForPose,
   fighterAt,
@@ -403,7 +403,12 @@ const EMBER_RAYS = Array.from({ length: 12 }, (_, i) => {
   const b = { x: cx + Math.cos(angle + half) * inner, y: cy + Math.sin(angle + half) * inner };
   return {
     d: `M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${tip.x.toFixed(1)} ${tip.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}Z`,
-    fill: ['#F0563F', '#FFD2B8', '#EE4B6A', '#FFD2B8'][i % 4] as string,
+    fill: [
+      'var(--ember-main, #F0563F)',
+      'var(--ember-pale, #FFD2B8)',
+      'var(--ember-dark, #EE4B6A)',
+      'var(--ember-pale, #FFD2B8)',
+    ][i % 4] as string,
   };
 });
 
@@ -417,7 +422,7 @@ function EmberMuzzle({ face }: { face: FighterFace }) {
     mouth = (
       <>
         <path d="M184 253q18-7 36 0-4 22-18 24-14-2-18-24Z" fill="#10284A" />
-        <ellipse cx="202" cy="270" rx="7" ry="3.5" fill="#FF7A8A" />
+        <ellipse cx="202" cy="270" rx="7" ry="3.5" fill="var(--ember-rose, #FF7A8A)" />
       </>
     );
   } else if (face === 'dizzy') {
@@ -428,7 +433,7 @@ function EmberMuzzle({ face }: { face: FighterFace }) {
     mouth = (
       <>
         <path d="M184 254q18-2 36 0-4 28-18 30-14-2-18-30Z" fill="#10284A" />
-        <ellipse cx="202" cy="277" rx="8" ry="4.5" fill="#FF7A8A" />
+        <ellipse cx="202" cy="277" rx="8" ry="4.5" fill="var(--ember-rose, #FF7A8A)" />
       </>
     );
   } else {
@@ -436,7 +441,7 @@ function EmberMuzzle({ face }: { face: FighterFace }) {
   }
   return (
     <g className="pd-ember__muzzle">
-      <ellipse cx="202" cy="252" rx="40" ry="27" fill="#FFF2D8" stroke="#10284A" strokeWidth="8" />
+      <ellipse cx="202" cy="252" rx="40" ry="27" fill="var(--ember-cream, #FFF2D8)" stroke="#10284A" strokeWidth="8" />
       <path d="M193 241q9-7 18 0-4 10-9 11-5-1-9-11Z" fill="#10284A" />
       {mouth}
     </g>
@@ -446,8 +451,8 @@ function EmberMuzzle({ face }: { face: FighterFace }) {
 function EmberFace({ face }: { face: FighterFace }) {
   const cheeks = (
     <>
-      <ellipse cx="148" cy="236" rx="13" ry="8" fill="#FF7A8A" opacity={face === 'happy' ? 0.68 : 0.5} />
-      <ellipse cx="256" cy="236" rx="13" ry="8" fill="#FF7A8A" opacity={face === 'happy' ? 0.68 : 0.5} />
+      <ellipse cx="148" cy="236" rx="13" ry="8" fill="var(--ember-rose, #FF7A8A)" opacity={face === 'happy' ? 0.68 : 0.5} />
+      <ellipse cx="256" cy="236" rx="13" ry="8" fill="var(--ember-rose, #FF7A8A)" opacity={face === 'happy' ? 0.68 : 0.5} />
     </>
   );
   const muzzle = <EmberMuzzle face={face} />;
@@ -522,14 +527,16 @@ function EmberFace({ face }: { face: FighterFace }) {
   );
 }
 
-function EmberArt({ pose, face, knockedAction }: { pose: FighterPose; face: FighterFace; knockedAction?: Action | null }) {
+function EmberArt({ pose, face, knockedAction, bot }: { pose: FighterPose; face: FighterFace; knockedAction?: Action | null; bot?: BotId | null }) {
+  // One gradient per palette: a page can show Ember and a bot skin at the same time.
+  const faceId = `pdEmberFace-${bot ?? 'ember'}`;
   return (
     <svg className="pd-fighter__svg pd-ember" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id="pdEmberFace" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#FF9F7A" />
-          <stop offset=".55" stopColor="#F86A58" />
-          <stop offset="1" stopColor="#E8455A" />
+        <linearGradient id={faceId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="var(--ember-grad-a, #FF9F7A)" />
+          <stop offset=".55" stopColor="var(--ember-grad-m, #F86A58)" />
+          <stop offset="1" stopColor="var(--ember-grad-b, #E8455A)" />
         </linearGradient>
         <pattern id="pdEmberDots" width="14" height="14" patternUnits="userSpaceOnUse">
           <circle cx="3" cy="3" r="2.1" fill="#3B0B2E" opacity=".2" />
@@ -543,14 +550,14 @@ function EmberArt({ pose, face, knockedAction }: { pose: FighterPose; face: Figh
         {/* back arm */}
         <g className="pd-arm pd-arm-back pd-ember__arm-back">
           <path d="M142 262C118 266 98 278 84 296" fill="none" stroke="#10284A" strokeWidth="30" strokeLinecap="round" />
-          <path d="M142 262C118 266 98 278 84 296" fill="none" stroke="#F0563F" strokeWidth="16" strokeLinecap="round" />
-          <circle cx="82" cy="298" r="16" fill="#FFB08A" stroke="#10284A" strokeWidth="8" />
+          <path d="M142 262C118 266 98 278 84 296" fill="none" stroke="var(--ember-main, #F0563F)" strokeWidth="16" strokeLinecap="round" />
+          <circle cx="82" cy="298" r="16" fill="var(--ember-light, #FFB08A)" stroke="#10284A" strokeWidth="8" />
         </g>
 
         {/* brush tail */}
         <g className="pd-ember__tail">
-          <path d="M126 318C74 344 22 318 26 268 48 292 72 284 66 250 94 278 114 288 132 300Z" fill="#F0563F" stroke="#10284A" strokeWidth="10" strokeLinejoin="round" />
-          <path d="M108 312C76 322 48 304 44 282 62 296 84 292 92 274 102 292 106 300 116 304Z" fill="#FFD2B8" />
+          <path d="M126 318C74 344 22 318 26 268 48 292 72 284 66 250 94 278 114 288 132 300Z" fill="var(--ember-main, #F0563F)" stroke="#10284A" strokeWidth="10" strokeLinejoin="round" />
+          <path d="M108 312C76 322 48 304 44 282 62 296 84 292 92 274 102 292 106 300 116 304Z" fill="var(--ember-pale, #FFD2B8)" />
         </g>
 
         {/* sun-ray mane — coral, rose and cream only */}
@@ -562,25 +569,27 @@ function EmberArt({ pose, face, knockedAction }: { pose: FighterPose; face: Figh
 
         {/* fox ears */}
         <g className="pd-ember__ears">
-          <path d="M152 142 122 62l78 48Z" fill="#F0563F" stroke="#10284A" strokeWidth="10" strokeLinejoin="round" />
-          <path d="M156 128l-16-38 40 22Z" fill="#FFE6D8" />
-          <path d="M248 142 278 62l-78 48Z" fill="#F0563F" stroke="#10284A" strokeWidth="10" strokeLinejoin="round" />
-          <path d="M244 128l16-38-40 22Z" fill="#FFE6D8" />
+          <path d="M152 142 122 62l78 48Z" fill="var(--ember-main, #F0563F)" stroke="#10284A" strokeWidth="10" strokeLinejoin="round" />
+          <path d="M156 128l-16-38 40 22Z" fill="var(--ember-inner, #FFE6D8)" />
+          <path d="M248 142 278 62l-78 48Z" fill="var(--ember-main, #F0563F)" stroke="#10284A" strokeWidth="10" strokeLinejoin="round" />
+          <path d="M244 128l16-38-40 22Z" fill="var(--ember-inner, #FFE6D8)" />
         </g>
 
         {/* sun face rings */}
-        <circle cx="200" cy="214" r="98" fill="#F0563F" stroke="#10284A" strokeWidth="10" />
-        <circle cx="200" cy="214" r="84" fill="#FFB08A" stroke="#10284A" strokeWidth="8" />
-        <circle cx="200" cy="214" r="70" fill="url(#pdEmberFace)" stroke="#10284A" strokeWidth="9" />
+        <circle cx="200" cy="214" r="98" fill="var(--ember-main, #F0563F)" stroke="#10284A" strokeWidth="10" />
+        <circle cx="200" cy="214" r="84" fill="var(--ember-light, #FFB08A)" stroke="#10284A" strokeWidth="8" />
+        <circle cx="200" cy="214" r="70" fill={`url(#${faceId})`} stroke="#10284A" strokeWidth="9" />
         <circle cx="200" cy="214" r="70" fill="url(#pdEmberDots)" />
         <EmberFace face={face} />
 
         {/* front arm */}
         <g className="pd-arm pd-arm-front pd-ember__arm-front">
           <path d="M258 262C282 268 302 278 320 290" fill="none" stroke="#10284A" strokeWidth="30" strokeLinecap="round" />
-          <path d="M258 262C282 268 302 278 320 290" fill="none" stroke="#F0563F" strokeWidth="16" strokeLinecap="round" />
-          <circle cx="324" cy="292" r="17" fill="#FFB08A" stroke="#10284A" strokeWidth="8" />
+          <path d="M258 262C282 268 302 278 320 290" fill="none" stroke="var(--ember-main, #F0563F)" strokeWidth="16" strokeLinecap="round" />
+          <circle cx="324" cy="292" r="17" fill="var(--ember-light, #FFB08A)" stroke="#10284A" strokeWidth="8" />
         </g>
+
+        {bot ? <EmberAccessory bot={bot} /> : null}
 
         {pose === 'strike' || pose === 'charge' || pose === 'guard' ? (
         <MoveProp pose={pose} />
@@ -589,6 +598,40 @@ function EmberArt({ pose, face, knockedAction }: { pose: FighterPose; face: Figh
       ) : null}
       </g>
     </svg>
+  );
+}
+
+
+/** One accessory per Ladder bot, on top of the tinted Ember art (local right-facing coordinates). */
+function EmberAccessory({ bot }: { bot: BotId }) {
+  if (bot === 'ROOKIE') {
+    return (
+      <g className="pd-ember__accessory pd-ember__cap" data-accessory="cap">
+        <path d="M146 148Q146 92 200 90Q254 92 254 148Z" fill="var(--ember-main, #F0563F)" stroke="#10284A" strokeWidth="9" strokeLinejoin="round" />
+        <path d="M200 90v58" fill="none" stroke="#10284A" strokeWidth="5" opacity=".35" />
+        <path d="M244 140Q300 136 312 152Q302 164 246 156Z" fill="var(--ember-dark, #EE4B6A)" stroke="#10284A" strokeWidth="8" strokeLinejoin="round" />
+        <circle cx="200" cy="88" r="9" fill="var(--ember-cream, #FFF2D8)" stroke="#10284A" strokeWidth="6" />
+        <path d="M200 80q18-18 34-8M200 80q-18-18-34-8" fill="none" stroke="#10284A" strokeWidth="6" strokeLinecap="round" />
+      </g>
+    );
+  }
+  if (bot === 'ANALYST') {
+    return (
+      <g className="pd-ember__accessory pd-ember__glasses" data-accessory="glasses" fill="rgba(255,253,244,.16)" stroke="#10284A" strokeWidth="7">
+        <circle cx="171" cy="206" r="25" />
+        <circle cx="233" cy="206" r="25" />
+        <path d="M196 204q7-7 12 0" fill="none" strokeLinecap="round" />
+        <path d="M146 204l-16-5M258 204l16-5" fill="none" strokeLinecap="round" />
+      </g>
+    );
+  }
+  // HOUSE: a tall top hat.
+  return (
+    <g className="pd-ember__accessory pd-ember__tophat" data-accessory="tophat">
+      <path d="M160 116L168 20Q200 8 232 20L240 116Z" fill="var(--ember-dark, #EE4B6A)" stroke="#10284A" strokeWidth="10" strokeLinejoin="round" />
+      <path d="M163 96h74l3 20h-80z" fill="var(--ember-rose, #FF7A8A)" stroke="#10284A" strokeWidth="6" strokeLinejoin="round" />
+      <rect x="136" y="110" width="128" height="24" rx="12" fill="var(--ember-dark, #EE4B6A)" stroke="#10284A" strokeWidth="10" />
+    </g>
   );
 }
 
@@ -603,6 +646,8 @@ export interface FighterProps {
   stance?: FighterStance | null;
   /** The played move cracked/knocked away after the freeze (round loser or clash bounce). */
   knockedAction?: Action | null;
+  /** Ladder rival bot that gives Ember a distinct palette + one accessory. */
+  bot?: BotId | null;
   tokens?: ArmedTokenView[];
   className?: string;
   testId?: string;
@@ -636,16 +681,18 @@ function defaultLabel(name: string, pose: FighterPose): string {
  * both facing the center. The same DOM is rendered for every hidden pick; only `pose` changes when
  * the engine publicly locks or reveals.
  */
-export function Fighter({ side, pose, stance = null, knockedAction = null, tokens, className, testId, label }: FighterProps) {
+export function Fighter({ side, pose, stance = null, knockedAction = null, bot = null, tokens, className, testId, label }: FighterProps) {
   const identity = fighterAt(side === 'p1' ? 0 : 1);
   const face = faceForPose(pose);
-  const aria = label ?? defaultLabel(identity.name, pose);
+  const botLabel = bot === 'HOUSE' ? 'House' : bot === 'ANALYST' ? 'Analyst' : bot === 'ROOKIE' ? 'Rookie' : null;
+  const aria = label ?? defaultLabel(botLabel ? `${botLabel} bot ${identity.name}` : identity.name, pose);
   return (
     <div
       className={cn('pd-fighter', `pd-fighter--${side}`, `pd-fighter--${identity.id}`, className)}
       data-pose={pose}
       data-face={face}
       data-stance={stance ?? undefined}
+      data-bot={bot ?? undefined}
       data-testid={testId}
     >
       <div className="pd-fighter__move">
@@ -654,7 +701,7 @@ export function Fighter({ side, pose, stance = null, knockedAction = null, token
             {identity.id === 'nimbus' ? (
               <NimbusArt pose={pose} face={face} knockedAction={knockedAction} />
             ) : (
-              <EmberArt pose={pose} face={face} knockedAction={knockedAction} />
+              <EmberArt pose={pose} face={face} knockedAction={knockedAction} bot={bot} />
             )}
           </div>
         </div>
