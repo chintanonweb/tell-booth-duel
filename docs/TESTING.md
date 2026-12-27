@@ -90,8 +90,8 @@ Headless inspections run over the whole repository with `.idea/inspectionProfile
 
 ## 5. Manual / visual verification
 
-- Current Paper Sky review captures: [`docs/screen-review/`](screen-review/) — Attract, Mode, Duel (intro/choose/READ/celebration/result), Ladder (intro/choose/reveal/summary), Board (idle / live choosing / live reveal), Ops (PIN gate / dashboard) at **1440×900 and 1024×768**, produced from the real production preview by `scripts/screen-review.ts`. Includes `ladder-1440x900.mp4` (one real-speed Ladder run, 53.5 s).
-- Duel-focused frozen frames and the full-duel recording live in [`../docs/duel-review/`](../duel-review/) (outside the repo), produced by `scripts/duel-review.ts`.
+- Current Paper Sky review captures: [`docs/screen-review/`](../../docs/screen-review/) — Attract, Mode, Duel (intro/choose/READ/celebration/result), Ladder (intro/choose/reveal/summary), Board (idle / live choosing / live reveal), Ops (PIN gate / dashboard) at **1440×900 and 1024×768**, produced from the real production preview by `scripts/screen-review.ts`. Includes `ladder-1440x900.mp4` (one real-speed Ladder run, 53.5 s).
+- Duel-focused frozen frames and the full-duel recording live in [`docs/duel-review/`](../../docs/duel-review/) (outside the repo), produced by `scripts/duel-review.ts`.
 - `docs/screenshots/` in the repo still holds the earlier dark-build captures; those are refreshed with the other README deliverables at Task 7.
 - Attract, Mode, Ladder summary and Board were checked for scroll fit at 1440×900 / 1024×768; Board and Ops scroll vertically on smaller viewports by design. Layout overflow at tablet size is asserted in E2E; review runs reported **0 console/page errors**.
 - Fonts, icons, the SVG cast (Nimbus and Ember), reveal choreography, the celebration, and synthesized sounds were visually/audibly checked in Chromium.
