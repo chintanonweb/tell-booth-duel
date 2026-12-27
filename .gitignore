@@ -1,0 +1,41 @@
+# dependencies
+node_modules/
+
+# build / test output
+dist/
+dist-ssr/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+*.tsbuildinfo
+
+# environment / local
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+.vite/
+
+# JetBrains local-only files
+.idea/workspace.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.idea/dictionaries/
+.idea/httpRequests/
+.idea/tasks.xml
+
+# GRID hackathon data: licensed, never commit (see GRID starter README)
+stl-hackathon-2026-grid-starter/
+grid-data/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.sqlite3
+*.duckdb
+
+# local scratch
+tmp/
+scratch/
