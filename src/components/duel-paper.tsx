@@ -72,6 +72,8 @@ export interface DuelTopbarProps {
   exitLabel?: string;
   exitTestId?: string;
   brandSub?: string;
+  /** True while the match clock is paused (the untimed round-1 choose window). */
+  paused?: boolean;
   onMenu: () => void;
 }
 
@@ -87,6 +89,7 @@ export function DuelTopbar({
   exitLabel = 'Leave duel and return to mode select',
   exitTestId = 'duel-exit',
   brandSub = 'DUEL',
+  paused = false,
   onMenu,
 }: DuelTopbarProps) {
   return (
@@ -101,14 +104,19 @@ export function DuelTopbar({
         </span>
       </div>
 
-      <div className="pd-clock" data-testid="duel-clock">
+      <div className="pd-clock" data-testid="duel-clock" data-paused={paused ? 'true' : 'false'}>
         <span className="pd-clock__phase" data-testid="phase-pill">
           {phaseLabel}
         </span>
+        {paused ? (
+          <span className="pd-clock__paused" data-testid="clock-paused">
+            PAUSED
+          </span>
+        ) : null}
         <span
           className={cn('pd-clock__time', lowTime && 'is-low')}
           data-testid="timer"
-          aria-label={timerAria}
+          aria-label={paused ? `Clock paused: ${timerAria}` : timerAria}
         >
           {timerText}
         </span>

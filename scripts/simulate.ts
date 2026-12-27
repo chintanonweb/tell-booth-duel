@@ -155,7 +155,7 @@ export function playPacedPolicyMatch(
   policyA: PlayerPolicy,
   policyB: PlayerPolicy,
   opts: EngineMatchOptions & { thinkFraction?: number } = {},
-): { state: MatchState; history: RoundRecord[] } {
+): { state: MatchState; history: RoundRecord[]; wallMs: number } {
   const seed = opts.seed ?? 1;
   const config: MatchConfig = {
     mode: 'duel',
@@ -168,11 +168,14 @@ export function playPacedPolicyMatch(
   const thinkFraction = Math.min(0.95, Math.max(0, opts.thinkFraction ?? 0.8));
   let state = createMatch(config);
   let guard = 0;
+  let pausedWaitMs = 0;
   while (state.phase !== 'ended' && guard < 200) {
     guard += 1;
     if (state.phase !== 'choose') break;
     const pause = Math.min(state.chooseLeftMs - 1, Math.round(state.chooseLeftMs * thinkFraction));
+    const roundHadPausedClock = state.round === 1;
     if (pause > 0) state = stepMatch(state, pause);
+    if (roundHadPausedClock) pausedWaitMs += pause; // round 1's choose time is outside the match clock
     if (state.phase !== 'choose') break;
     const last = state.history[state.history.length - 1];
     const ctxA: BotContext = {
@@ -195,7 +198,7 @@ export function playPacedPolicyMatch(
     state = selectAction(state, 1, b);
     if (state.phase === 'locked') state = stepMatch(state, state.config.lockBeatMs + state.config.revealMs + 1);
   }
-  return { state, history: state.history };
+  return { state, history: state.history, wallMs: state.elapsedMs + pausedWaitMs };
 }
 
 interface Tally {
@@ -304,7 +307,7 @@ function run(): void {
   console.log('');
 
   // 2b. Duel length with the round choose windows (human-like think time inside each window)
-  console.log('== Duel length with the new choose windows (both players pause for 80% of each round window before picking) ==');
+  console.log('== Duel length with the new choose windows (both pause for 80% of each window; wall time includes the paused round-1 clock) ==');
   {
     const namesPaced = Object.keys(POLICIES);
     const durations: number[] = [];
@@ -314,13 +317,13 @@ function run(): void {
     for (let i = 0; i < namesPaced.length; i += 1) {
       for (let j = 0; j < namesPaced.length; j += 1) {
         for (let seed = 1; seed <= 100; seed += 1) {
-          const { state } = playPacedPolicyMatch(POLICIES[namesPaced[i]!]!, POLICIES[namesPaced[j]!]!, {
+          const { state, wallMs } = playPacedPolicyMatch(POLICIES[namesPaced[i]!]!, POLICIES[namesPaced[j]!]!, {
             seed,
             target: 5,
             timeCapMs: 45_000,
             thinkFraction: 0.8,
           });
-          durations.push(state.elapsedMs / 1000);
+          durations.push(wallMs / 1000);
           roundsTotal += state.history.length;
           if (state.elapsedMs >= state.config.timeCapMs) capped += 1;
           matches += 1;
@@ -334,7 +337,7 @@ function run(): void {
     console.log(
       `matches ${matches} | avg ${avg.toFixed(1)} s | p95 ${p95.toFixed(1)} s | max ${max.toFixed(1)} s | avg rounds ${(roundsTotal / matches).toFixed(1)} | reached 45 s cap ${((capped / matches) * 100).toFixed(1)}%`,
     );
-    console.log('Note: the 45 s cap finishes the round in progress, so paced duels average about 37 s and stay under about a minute at p95.');
+    console.log('Note: the 45 s match clock pauses during round 1 choose and finishes the round in progress at the cap.');
   }
   console.log('');
 

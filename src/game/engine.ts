@@ -42,6 +42,11 @@ export function duelConfig(seconds: number = 45): MatchConfig {
   };
 }
 
+/** True while the match clock is deliberately paused (the untimed round-1 choose window). */
+export function isClockPaused(state: Pick<MatchState, 'phase' | 'round'>): boolean {
+  return state.phase === 'choose' && state.round === 1;
+}
+
 export function createMatch(config: MatchConfig): MatchState {
   const rawSchedule = config.chooseMsByRound && config.chooseMsByRound.length > 0 ? config.chooseMsByRound : [0];
   const chooseMsByRound = rawSchedule.map((value) => Math.max(0, Number.isFinite(value) ? value : 0));
@@ -270,7 +275,8 @@ export function stepMatch(prev: MatchState, dtMs: number): MatchState {
       if (remaining <= 0) break;
       const use = Math.min(remaining, s.chooseLeftMs);
       s.chooseLeftMs -= use;
-      s.elapsedMs += use;
+      // Round 1 is the learning round: its choose time never counts against the match clock.
+      if (s.round !== 1) s.elapsedMs += use;
       remaining -= use;
       if (s.chooseLeftMs <= 0) {
         autoFill(s);

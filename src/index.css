@@ -7741,3 +7741,20 @@ body:has(.pd-ops) .sky-backdrop {
     border-color: var(--pd-ink) !important;
   }
 }
+
+/* ------------------------- Fix round: paused clock chip ------------------- */
+
+.pd-clock__paused {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 2px solid var(--pd-ink);
+  background: #e3f7ec;
+  color: #0b6b43;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(9px, 0.75vw, 11px);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1;
+}

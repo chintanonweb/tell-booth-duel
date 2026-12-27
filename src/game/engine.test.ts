@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   chooseWindowMs,
   createMatch,
+  isClockPaused,
   duelConfig,
   forceRound,
   scoreRound,
@@ -26,6 +27,12 @@ const fastConfig = (over: Partial<MatchConfig> = {}): MatchConfig => ({
 
 function withFast(over: Partial<MatchConfig> = {}): MatchState {
   return createMatch(fastConfig(over));
+}
+
+function completeRoundClash(st: MatchState): MatchState {
+  let next = selectAction(st, 0, 'STRIKE');
+  next = selectAction(next, 1, 'STRIKE');
+  return stepMatch(next, next.lockLeftMs + next.config.revealMs);
 }
 
 describe('duelConfig', () => {
@@ -218,15 +225,19 @@ describe('choose windows by round', () => {
 
   it('uses the last window for sudden-death rounds', () => {
     let s = withFast({ target: 99, timeCapMs: 2000 });
-    s = autoClashRound(s); // round 1 expires at the 2 s choose limit; clash 0-0 pushes elapsed past the cap
+    s = autoClashRound(s); // round 1 choose is paused; lock + reveal = 1400 ms elapsed
+    expect(s.elapsedMs).toBe(1400);
+    expect(s.sudden).toBe(false);
+    s = autoClashRound(s); // round 2 choose counts: elapsed passes the 2 s cap, tied -> sudden at round 3
     expect(s.sudden).toBe(true);
-    expect(s.round).toBe(2);
+    expect(s.round).toBe(3);
     expect(s.chooseLeftMs).toBe(2000); // single-entry fast schedule repeats
-    // Default duel schedule: cap reached after rounds 1 and 2, so sudden death starts at round 3 with 2.5 s.
-    let d = createMatch({ ...duelConfig(45), target: 99, timeCapMs: 11_000 });
+    // Default duel schedule: round 1 (paused) + round 2 (counted) pass a 6 s cap, so sudden starts at round 3 with 2.5 s.
+    let d = createMatch({ ...duelConfig(45), target: 99, timeCapMs: 6000 });
     d = autoClashRound(d);
     expect(d.sudden).toBe(false);
     expect(d.round).toBe(2);
+    expect(d.elapsedMs).toBe(450 + 1600);
     d = autoClashRound(d);
     expect(d.sudden).toBe(true);
     expect(d.round).toBe(3);
@@ -387,21 +398,36 @@ describe('match end conditions', () => {
 });
 
 describe('time accounting and determinism', () => {
-  it('keeps elapsed time and remaining time consistent', () => {
+  it('pauses the match clock through the round-1 choose window, then runs it from lock/reveal onward', () => {
     let s = withFast({ timeCapMs: 10_000 });
+    expect(isClockPaused(s)).toBe(true);
     s = stepMatch(s, 1000);
-    expect(s.elapsedMs).toBe(1000);
+    expect(s.elapsedMs).toBe(0);
     expect(s.chooseLeftMs).toBe(1000);
-    expect(timeLeftMs(s)).toBe(9000);
-    s = stepMatch(s, 1000); // auto lock
+    expect(timeLeftMs(s)).toBe(10_000);
+    s = stepMatch(s, 1000); // round-1 timeout auto-locks
     expect(s.phase).toBe('locked');
-    expect(s.elapsedMs).toBe(2000);
-    s = stepMatch(s, 200); // mid-lock beat
+    expect(s.elapsedMs).toBe(0);
+    expect(isClockPaused(s)).toBe(false);
+    s = stepMatch(s, 200); // mid-lock beat counts
     expect(s.lockLeftMs).toBe(200);
+    expect(s.elapsedMs).toBe(200);
     s = stepMatch(s, 200); // resolves round, enters reveal
     expect(s.phase).toBe('reveal');
-    expect(s.elapsedMs).toBe(2400);
+    expect(s.elapsedMs).toBe(400);
     expect(s.revealLeftMs).toBe(1000);
+  });
+
+  it('pauses only round 1: later choose windows do count against the clock', () => {
+    let s = createMatch(duelConfig(45));
+    s = completeRoundClash(s); // round 1 ends exactly at the next choose phase
+    expect(s.round).toBe(2);
+    expect(s.elapsedMs).toBe(450 + 1600);
+    expect(isClockPaused(s)).toBe(false);
+    s = stepMatch(s, 1000);
+    expect(s.elapsedMs).toBe(450 + 1600 + 1000);
+    expect(s.chooseLeftMs).toBe(2500);
+    expect(timeLeftMs(s)).toBe(45_000 - (450 + 1600 + 1000));
   });
 
   it('produces the same state for one big step as many small steps', () => {

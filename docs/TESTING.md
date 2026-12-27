@@ -74,10 +74,10 @@ The suite takes about 3.2 minutes on the build machine (auto-reset alone waits t
 `npm run sim` runs the actual TypeScript engine and bots for 400 seeded matches per pairing. Full output: [`docs/simulation-output.txt`](simulation-output.txt). Timings line: `chooseMsByRound: [8000, 3500, 2500], lockBeatMs: 450, revealMs: 1600, suddenMaxRounds: 3`.
 
 - **Rookie** (Ladder stage 1, first to 2): counter-last player wins 77.5% of stage runs (model win 93.8%); random 58.0%; always-repeat 59.0%.
-- **Analyst** (stage 2, first to 3): always-repeat wins only 24.5%; counter-last 51.5%; safe 58.8%; mixed 64.8%; random 43.3%.
+- **Analyst** (stage 2, first to 3): always-repeat wins only 24.8%; counter-last 64.3% (the clash-loop fix lets counter-last progress instead of stalling); safe 68.5%; mixed 62.7%; random 43.3%. Model rates: random 40.3%, counter-last 60.0%, mixed 66.0%.
 - **The House** (stage 3, first to 4): counter-last 0.8%; always-repeat 6.3%; random 39.8%; mixed **69.8%**; House calls a counter-last player correctly 100% of the time and gets it right 21.8% against mixed play.
 - **Duel policy matrix:** counter-last beats always-repeat 96.0% but wins 29.5% against itself and 26.0% against mixed; safe beats repeat 97.5% but only 29.5% against mixed — a cyclic, non-degenerate metagame.
-- **Duel length with the new choose windows:** 3,600 seeded matches where both players pause for 80% of each round's window before picking → **average 36.9 s, p95 57.9 s, max 57.9 s, 7.8 rounds on average, 32.1% reach the 45 s cap** (the in-progress round always finishes). A typical duel lands around half a minute to a minute rather than stretching long.
+- **Duel length with the new choose windows:** 3,600 seeded matches where both players pause for 80% of each round's window before picking (wall time includes the paused round-1 clock; the match clock pauses during round-1 choose) → **average 38.5 s, p95 66.0 s, max 66.0 s, 8.2 rounds on average, 20.1% reach the 45 s cap** (the in-progress round always finishes; sudden-death rounds can extend a tied match). A typical duel lands around 40 seconds, about a minute at the slow end.
 - **Double-point rounds:** about 0.6–1.6 TELL/READ rounds per first-to-5 match whenever at least one side is predictable; the scouting report and House calls are measured from real histories.
 
 ---

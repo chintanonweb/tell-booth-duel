@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Action, BotId, MatchState } from '../game/types';
-import { timeLeftMs } from '../game/engine';
+import { isClockPaused, timeLeftMs } from '../game/engine';
 import { roundOutcomeText } from '../game/rules';
 import {
   getArmedTokens,
@@ -128,6 +128,7 @@ export function FightStage({
           target={state.config.target}
           roundLabel={roundText}
           targetLabel={targetText}
+          paused={active && isClockPaused(state)}
           onMenu={onMenu}
           exitLabel={exitLabel}
           exitTestId={exitTestId}

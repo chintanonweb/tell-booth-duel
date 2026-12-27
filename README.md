@@ -69,7 +69,7 @@ More in [`docs/screenshots/`](docs/screenshots).
 
 ## Rules in detail
 
-- **Round flow:** CHOOSE (8 s window in round 1, 3.5 s in round 2, 2.5 s from round 3 on — these windows live in the engine config) → both picks are locked → 0.45 s lock beat → REVEAL (1.6 s). The three verbs stay on screen during the first-round wait. Picking early locks you in only once *both* players have chosen; you can change your mind while the window is open. If the window expires, a player who has not chosen automatically plays their previous move (first round: GUARD).
+- **Round flow:** CHOOSE (8 s window in round 1, 3.5 s in round 2, 2.5 s from round 3 on — these windows live in the engine config; the match clock is **paused** during round 1's choose window and labeled PAUSED, so learning time never costs cap time) → both picks are locked → 0.45 s lock beat → REVEAL (1.6 s). The three verbs stay on screen during the first-round wait. Picking early locks you in only once *both* players have chosen; you can change your mind while the window is open. If the window expires, a player who has not chosen automatically plays their previous move (first round: GUARD).
 - **Scoring:** a normal round win is **+1**. Only the previous round's winner can be armed. At most one TELL is active at a time.
   - Armed player repeats and wins → **TELL**, +2 for the armed player. Their repeat becomes the next TELL.
   - Armed player repeats and loses → **READ**, +2 for the opponent. The opponent's winning move becomes the next TELL.
