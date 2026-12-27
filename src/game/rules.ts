@@ -1,0 +1,134 @@
+import type { Action, PlayerIndex, RoundOutcome } from './types';
+
+/** Index order is the dominance cycle order: 0 STRIKE, 1 CHARGE, 2 GUARD. */
+export const ACTIONS: readonly Action[] = ['STRIKE', 'CHARGE', 'GUARD'] as const;
+
+export function actionIndex(action: Action): 0 | 1 | 2 {
+  switch (action) {
+    case 'STRIKE':
+      return 0;
+    case 'CHARGE':
+      return 1;
+    case 'GUARD':
+      return 2;
+  }
+}
+
+export function actionAt(index: number): Action {
+  return ACTIONS[((index % 3) + 3) % 3] as Action;
+}
+
+export function isAction(value: unknown): value is Action {
+  return value === 'STRIKE' || value === 'CHARGE' || value === 'GUARD';
+}
+
+/**
+ * STRIKE beats CHARGE, CHARGE beats GUARD, GUARD beats STRIKE.
+ * With a=STRIKE(0), b=CHARGE(1): (1-0)%3 === 1 -> true.
+ */
+export function beats(a: Action, b: Action): boolean {
+  return (actionIndex(b) - actionIndex(a) + 3) % 3 === 1;
+}
+
+/** The action that beats `action`: counter(STRIKE)=GUARD, counter(CHARGE)=STRIKE, counter(GUARD)=CHARGE. */
+export function counterOf(action: Action): Action {
+  return actionAt(actionIndex(action) + 2);
+}
+
+/** The action that `action` beats. */
+export function preyOf(action: Action): Action {
+  return actionAt(actionIndex(action) + 1);
+}
+
+export interface ActionMeta {
+  action: Action;
+  label: string;
+  verb: string;
+  blurb: string;
+  beats: Action;
+  losesTo: Action;
+  /** Tailwind-independent CSS variable name for the action color. */
+  colorVar: string;
+}
+
+export const ACTION_META: Record<Action, ActionMeta> = {
+  STRIKE: {
+    action: 'STRIKE',
+    label: 'STRIKE',
+    verb: 'strikes',
+    blurb: 'Breaks a CHARGE before it lands.',
+    beats: 'CHARGE',
+    losesTo: 'GUARD',
+    colorVar: '--color-strike',
+  },
+  CHARGE: {
+    action: 'CHARGE',
+    label: 'CHARGE',
+    verb: 'charges through',
+    blurb: 'Breaks through a GUARD.',
+    beats: 'GUARD',
+    losesTo: 'STRIKE',
+    colorVar: '--color-charge',
+  },
+  GUARD: {
+    action: 'GUARD',
+    label: 'GUARD',
+    verb: 'guards',
+    blurb: 'Deflects a STRIKE.',
+    beats: 'STRIKE',
+    losesTo: 'CHARGE',
+    colorVar: '--color-guard',
+  },
+};
+
+export function roundOutcomeText(outcome: RoundOutcome, winner: 0 | 1 | 2, points?: number): string {
+  if (outcome === 'CLASH' || winner === 0) return 'CLASH — no points';
+  const who = winner === 1 ? 'P1' : 'P2';
+  switch (outcome) {
+    case 'TELL':
+      return `TELL! ${who} repeated the armed move — +2`;
+    case 'READ':
+      return `READ! ${who} caught the repeat — +2`;
+    case 'WIN':
+      return `${who} takes the round — +${points ?? 1}`;
+  }
+}
+
+export function shortOutcomeLabel(outcome: RoundOutcome, winner: 0 | 1 | 2, points = 1): string {
+  if (outcome === 'CLASH' || winner === 0) return 'CLASH';
+  const who = winner === 1 ? 'P1' : 'P2';
+  if (outcome === 'TELL') return `TELL! ${who} +2`;
+  if (outcome === 'READ') return `READ! ${who} +2`;
+  return `${who} +${points}`;
+}
+
+export interface KeyHint {
+  key: string;
+  code: string;
+  action: Action;
+}
+
+/** P1: A/S/D, P2: J/K/L in action order STRIKE, CHARGE, GUARD. */
+export const P1_KEYS: readonly KeyHint[] = [
+  { key: 'A', code: 'KeyA', action: 'STRIKE' },
+  { key: 'S', code: 'KeyS', action: 'CHARGE' },
+  { key: 'D', code: 'KeyD', action: 'GUARD' },
+];
+
+export const P2_KEYS: readonly KeyHint[] = [
+  { key: 'J', code: 'KeyJ', action: 'STRIKE' },
+  { key: 'K', code: 'KeyK', action: 'CHARGE' },
+  { key: 'L', code: 'KeyL', action: 'GUARD' },
+];
+
+export function keyToAction(code: string, player: PlayerIndex, solo = false): Action | null {
+  for (const hint of P1_KEYS) if (hint.code === code && (player === 0 || solo)) return hint.action;
+  for (const hint of P2_KEYS) if (hint.code === code && (player === 1 || solo)) return hint.action;
+  if (solo) {
+    if (code === 'Digit1') return 'STRIKE';
+    if (code === 'Digit2') return 'CHARGE';
+    if (code === 'Digit3') return 'GUARD';
+  }
+  return null;
+}
+

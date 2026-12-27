@@ -1,0 +1,44 @@
+{
+  "problems": [
+    {
+      "file": "file://$PROJECT_DIR$/METHODOLOGY.md",
+      "line": 141,
+      "offset": 92,
+      "length": 12,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Grammar",
+        "id": "GrazieInspection",
+        "severity": "GRAMMAR_ERROR",
+        "attribute_key": "GRAMMAR_ERROR"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/METHODOLOGY.md"
+      },
+      "highlighted_element": "multi-screen",
+      "language": "Markdown",
+      "description": "This word is normally spelled as one."
+    },
+    {
+      "file": "file://$PROJECT_DIR$/README.md",
+      "line": 161,
+      "offset": 89,
+      "length": 12,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Grammar",
+        "id": "GrazieInspection",
+        "severity": "GRAMMAR_ERROR",
+        "attribute_key": "GRAMMAR_ERROR"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/README.md"
+      },
+      "highlighted_element": "multi-screen",
+      "language": "Markdown",
+      "description": "This word is normally spelled as one."
+    }
+  ]
+}

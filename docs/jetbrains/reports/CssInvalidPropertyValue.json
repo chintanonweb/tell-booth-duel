@@ -1,0 +1,164 @@
+{
+  "problems": [
+    {
+      "file": "file://$PROJECT_DIR$/scripts/make-icons.ts",
+      "line": 24,
+      "offset": 52,
+      "length": 1,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Invalid property value",
+        "id": "CssInvalidPropertyValue",
+        "severity": "ERROR",
+        "attribute_key": "ERRORS_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/scripts/make-icons.ts"
+      },
+      "highlighted_element": "top",
+      "language": "CSS",
+      "description": "Mismatched property value (\u0026lt;anchor()\u0026gt; | \u0026lt;anchor-size()\u0026gt;)"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/scripts/make-icons.ts",
+      "line": 24,
+      "offset": 52,
+      "length": 1,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Invalid property value",
+        "id": "CssInvalidPropertyValue",
+        "severity": "ERROR",
+        "attribute_key": "ERRORS_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/scripts/make-icons.ts"
+      },
+      "highlighted_element": "top",
+      "language": "CSS",
+      "description": "Mismatched property value (auto | \u0026lt;length-percentage\u0026gt;)"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/scripts/make-icons.ts",
+      "line": 24,
+      "offset": 52,
+      "length": 1,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Invalid property value",
+        "id": "CssInvalidPropertyValue",
+        "severity": "ERROR",
+        "attribute_key": "ERRORS_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/scripts/make-icons.ts"
+      },
+      "highlighted_element": "top",
+      "language": "CSS",
+      "description": "Mismatched property value (initial | inherit | unset | revert | revert-layer)"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/scripts/make-icons.ts",
+      "line": 24,
+      "offset": 65,
+      "length": 1,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Invalid property value",
+        "id": "CssInvalidPropertyValue",
+        "severity": "ERROR",
+        "attribute_key": "ERRORS_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/scripts/make-icons.ts"
+      },
+      "highlighted_element": "width",
+      "language": "CSS",
+      "description": "Mismatched property value (auto | \u0026lt;box-size\u0026gt; | -moz-fit-content | -webkit-fit-content | intrinsic | -moz-max-content | -webkit-max-content | -moz-min-content | min-intrinsic | -webkit-fill-available)"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/scripts/make-icons.ts",
+      "line": 24,
+      "offset": 65,
+      "length": 1,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Invalid property value",
+        "id": "CssInvalidPropertyValue",
+        "severity": "ERROR",
+        "attribute_key": "ERRORS_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/scripts/make-icons.ts"
+      },
+      "highlighted_element": "width",
+      "language": "CSS",
+      "description": "Mismatched property value (initial | inherit | unset | revert | revert-layer)"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/scripts/make-icons.ts",
+      "line": 24,
+      "offset": 65,
+      "length": 1,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Invalid property value",
+        "id": "CssInvalidPropertyValue",
+        "severity": "ERROR",
+        "attribute_key": "ERRORS_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/scripts/make-icons.ts"
+      },
+      "highlighted_element": "width",
+      "language": "CSS",
+      "description": "Mismatched property value \u003canchor-size()\u003e(\u0026lt;anchor-size()\u0026gt;)"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/scripts/make-icons.ts",
+      "line": 24,
+      "offset": 105,
+      "length": 1,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Invalid property value",
+        "id": "CssInvalidPropertyValue",
+        "severity": "ERROR",
+        "attribute_key": "ERRORS_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/scripts/make-icons.ts"
+      },
+      "highlighted_element": "corner",
+      "language": "CSS",
+      "description": "Mismatched property value (\u0026lt;length-percentage\u0026gt;{1,4} [/ \u0026lt;length-percentage\u0026gt;{1,4}]?)"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/scripts/make-icons.ts",
+      "line": 24,
+      "offset": 105,
+      "length": 1,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Invalid property value",
+        "id": "CssInvalidPropertyValue",
+        "severity": "ERROR",
+        "attribute_key": "ERRORS_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/scripts/make-icons.ts"
+      },
+      "highlighted_element": "corner",
+      "language": "CSS",
+      "description": "Mismatched property value (initial | inherit | unset | revert | revert-layer)"
+    }
+  ]
+}

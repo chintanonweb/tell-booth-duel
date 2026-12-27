@@ -1,0 +1,172 @@
+{
+  "problems": [
+    {
+      "file": "file://$PROJECT_DIR$/src/index.css",
+      "line": 140,
+      "offset": 0,
+      "length": 11,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Unused selector",
+        "id": "CssUnusedSymbol",
+        "severity": "WARNING",
+        "attribute_key": "NOT_USED_ELEMENT_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/src/index.css"
+      },
+      "hints": [],
+      "highlighted_element": ".btn-danger",
+      "language": "CSS",
+      "description": "Selector btn-danger is never used"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/src/index.css",
+      "line": 146,
+      "offset": 0,
+      "length": 11,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Unused selector",
+        "id": "CssUnusedSymbol",
+        "severity": "WARNING",
+        "attribute_key": "NOT_USED_ELEMENT_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/src/index.css"
+      },
+      "hints": [],
+      "highlighted_element": ".btn-danger",
+      "language": "CSS",
+      "description": "Selector btn-danger is never used"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/src/index.css",
+      "line": 434,
+      "offset": 0,
+      "length": 12,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Unused selector",
+        "id": "CssUnusedSymbol",
+        "severity": "WARNING",
+        "attribute_key": "NOT_USED_ELEMENT_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/src/index.css"
+      },
+      "hints": [],
+      "highlighted_element": ".score-value",
+      "language": "CSS",
+      "description": "Selector score-value is never used"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/src/index.css",
+      "line": 448,
+      "offset": 0,
+      "length": 8,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Unused selector",
+        "id": "CssUnusedSymbol",
+        "severity": "WARNING",
+        "attribute_key": "NOT_USED_ELEMENT_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/src/index.css"
+      },
+      "hints": [],
+      "highlighted_element": ".callout",
+      "language": "CSS",
+      "description": "Selector callout is never used"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/src/index.css",
+      "line": 454,
+      "offset": 0,
+      "length": 12,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Unused selector",
+        "id": "CssUnusedSymbol",
+        "severity": "WARNING",
+        "attribute_key": "NOT_USED_ELEMENT_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/src/index.css"
+      },
+      "hints": [],
+      "highlighted_element": ".reveal-card",
+      "language": "CSS",
+      "description": "Selector reveal-card is never used"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/src/index.css",
+      "line": 471,
+      "offset": 0,
+      "length": 12,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Unused selector",
+        "id": "CssUnusedSymbol",
+        "severity": "WARNING",
+        "attribute_key": "NOT_USED_ELEMENT_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/src/index.css"
+      },
+      "hints": [],
+      "highlighted_element": ".reveal-card",
+      "language": "CSS",
+      "description": "Selector reveal-card is never used"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/src/index.css",
+      "line": 528,
+      "offset": 0,
+      "length": 12,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Unused selector",
+        "id": "CssUnusedSymbol",
+        "severity": "WARNING",
+        "attribute_key": "NOT_USED_ELEMENT_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/src/index.css"
+      },
+      "hints": [],
+      "highlighted_element": ".action-chip",
+      "language": "CSS",
+      "description": "Selector action-chip is never used"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/src/index.css",
+      "line": 605,
+      "offset": 0,
+      "length": 12,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Unused selector",
+        "id": "CssUnusedSymbol",
+        "severity": "WARNING",
+        "attribute_key": "NOT_USED_ELEMENT_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/src/index.css"
+      },
+      "hints": [],
+      "highlighted_element": ".reveal-card",
+      "language": "CSS",
+      "description": "Selector reveal-card is never used"
+    }
+  ]
+}

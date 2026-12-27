@@ -1,0 +1,75 @@
+
+> tell-booth-duel@1.0.0 sim
+> tsx scripts/simulate.ts
+
+TELL balance simulation — real engine + bots
+N = 400 matches per pairing, target 5, cap 45 s, timings {"chooseMs":2200,"lockBeatMs":450,"revealMs":1600,"suddenMaxRounds":3}
+
+== ROOKIE vs player policies (player P1) ==
+policy        | player win% | avg rounds | avg dur | TELLs | READs | House call acc | House calls
+random        |       46.8% |        9.1 |    18.8 |  0.74 |  0.69 |              — |           —
+repeatArmed   |       52.0% |        7.7 |    15.7 |  1.16 |  1.04 |              — |           —
+counterLast   |       73.5% |        7.2 |    14.9 |  0.85 |  1.67 |              — |           —
+counterArmed  |       73.5% |        7.2 |    14.9 |  0.85 |  1.67 |              — |           —
+safe          |       73.8% |        7.5 |    15.4 |  0.76 |  1.60 |              — |           —
+mixNoRepeat   |       47.5% |        9.9 |    20.4 |  0.49 |  0.45 |              — |           —
+
+== ANALYST vs player policies (player P1) ==
+policy        | player win% | avg rounds | avg dur | TELLs | READs | House call acc | House calls
+random        |       42.5% |        8.2 |    16.8 |  0.71 |  1.25 |              — |           —
+repeatArmed   |       13.5% |        6.5 |    13.4 |  0.80 |  1.96 |              — |           —
+counterLast   |       50.7% |        8.9 |    18.3 |  0.17 |  3.40 |              — |           —
+counterArmed  |       50.7% |        8.9 |    18.3 |  0.17 |  3.40 |              — |           —
+safe          |       65.5% |        8.2 |    16.8 |  0.14 |  3.25 |              — |           —
+mixNoRepeat   |       67.3% |        9.1 |    18.7 |  0.59 |  0.53 |              — |           —
+
+== HOUSE vs player policies (player P1) ==
+policy        | player win% | avg rounds | avg dur | TELLs | READs | House call acc | House calls
+random        |       38.5% |        9.8 |    20.2 |  0.12 |  0.91 |          32.6% |         8.8
+repeatArmed   |        4.3% |        7.4 |    15.2 |  0.16 |  1.71 |          53.5% |         6.4
+counterLast   |        1.0% |        5.7 |    11.7 |  0.02 |  0.69 |         100.0% |         4.7
+counterArmed  |        1.0% |        5.7 |    11.7 |  0.02 |  0.69 |         100.0% |         4.7
+safe          |        0.8% |        5.9 |    12.1 |  0.01 |  0.67 |          95.7% |         4.9
+mixNoRepeat   |       73.3% |       10.9 |    22.3 |  0.05 |  0.05 |          21.5% |         9.9
+
+== Duel: P1 policy (rows) vs P2 policy (columns), P1 win% (first to 5, 45 s cap) ==
+                      random   repeatArm   counterLa   counterAr        safe   mixNoRepe
+random                 51.5%       55.0%       43.0%       43.0%       37.5%       46.0%
+repeatArmed            47.5%       47.0%        7.0%        7.0%        5.0%       49.0%
+counterLast            54.5%       96.0%       29.5%       29.5%       34.0%       26.0%
+counterArmed           54.5%       96.0%       29.5%       29.5%       34.0%       26.0%
+safe                   62.0%       97.5%       68.5%       68.5%       49.0%       29.5%
+mixNoRepeat            54.5%       53.5%       66.0%       66.0%       66.0%       56.0%
+
+== Ladder stages as configured ==
+-- ROOKIE first to 2
+   random        player win  49.5%  avg rounds 3.6  TELLs 0.18  READs 0.17  call acc 0.0%
+   repeatArmed   player win  48.3%  avg rounds 3.4  TELLs 0.38  READs 0.26  call acc 0.0%
+   counterLast   player win  60.8%  avg rounds 3.0  TELLs 0.27  READs 0.41  call acc 0.0%
+   counterArmed  player win  60.8%  avg rounds 3.0  TELLs 0.27  READs 0.41  call acc 0.0%
+   safe          player win  61.5%  avg rounds 3.1  TELLs 0.20  READs 0.45  call acc 0.0%
+   mixNoRepeat   player win  53.0%  avg rounds 3.7  TELLs 0.12  READs 0.12  call acc 0.0%
+-- ANALYST first to 3
+   random        player win  43.3%  avg rounds 4.8  TELLs 0.34  READs 0.65  call acc 0.0%
+   repeatArmed   player win  24.5%  avg rounds 4.1  TELLs 0.37  READs 1.11  call acc 0.0%
+   counterLast   player win  51.5%  avg rounds 6.1  TELLs 0.10  READs 1.72  call acc 0.0%
+   counterArmed  player win  51.5%  avg rounds 6.1  TELLs 0.10  READs 1.72  call acc 0.0%
+   safe          player win  58.8%  avg rounds 5.3  TELLs 0.07  READs 1.62  call acc 0.0%
+   mixNoRepeat   player win  64.8%  avg rounds 5.2  TELLs 0.27  READs 0.28  call acc 0.0%
+-- HOUSE first to 4
+   random        player win  39.8%  avg rounds 7.8  TELLs 0.09  READs 0.69  call acc 32.0%
+   repeatArmed   player win   6.3%  avg rounds 5.9  TELLs 0.11  READs 1.35  call acc 54.3%
+   counterLast   player win   0.8%  avg rounds 4.6  TELLs 0.01  READs 0.56  call acc 100.0%
+   counterArmed  player win   0.8%  avg rounds 4.6  TELLs 0.01  READs 0.56  call acc 100.0%
+   safe          player win   1.3%  avg rounds 4.8  TELLs 0.01  READs 0.57  call acc 94.9%
+   mixNoRepeat   player win  69.8%  avg rounds 8.6  TELLs 0.03  READs 0.03  call acc 21.8%
+
+Sample report vs random:
+   headline: You repeat your winning move 2 of 3 times.
+   candidates: 1; repeat 2/3; counterHabit 3/7
+Sample report vs counterLast:
+   headline: You counter the bot's last move 5 of 5 times.
+   candidates: 1; repeat 0/0; counterHabit 5/5
+Sample report vs repeatArmed:
+   headline: Not enough repeats for a hard read yet — but you lean on CHARGE (4/8).
+   candidates: 0; repeat 1/1; counterHabit 3/7

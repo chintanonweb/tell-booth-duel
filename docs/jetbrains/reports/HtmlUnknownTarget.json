@@ -1,0 +1,44 @@
+{
+  "problems": [
+    {
+      "file": "file://$PROJECT_DIR$/index.html",
+      "line": 10,
+      "offset": 41,
+      "length": 5,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Unresolved file in a link",
+        "id": "HtmlUnknownTarget",
+        "severity": "WARNING",
+        "attribute_key": "WARNING_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/index.html"
+      },
+      "highlighted_element": "icons",
+      "language": "HTML",
+      "description": "Cannot resolve directory \u0027icons\u0027"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/index.html",
+      "line": 10,
+      "offset": 47,
+      "length": 12,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Unresolved file in a link",
+        "id": "HtmlUnknownTarget",
+        "severity": "WARNING",
+        "attribute_key": "WARNING_ATTRIBUTES"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/index.html"
+      },
+      "highlighted_element": "icon-192.png",
+      "language": "HTML",
+      "description": "Cannot resolve file \u0027icon-192.png\u0027"
+    }
+  ]
+}

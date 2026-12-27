@@ -1,0 +1,104 @@
+{
+  "problems": [
+    {
+      "file": "file://$PROJECT_DIR$/docs/simulation-output.txt",
+      "line": 51,
+      "offset": 87,
+      "length": 2,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Style",
+        "id": "GrazieStyle",
+        "severity": "STYLE_SUGGESTION",
+        "attribute_key": "TEXT_STYLE_SUGGESTION"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/docs/simulation-output.txt"
+      },
+      "highlighted_element": "0%",
+      "language": "TEXT",
+      "description": "Long sentences (57 words here) are harder to read, according to the research; consider splitting"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/docs/simulation-output.txt",
+      "line": 58,
+      "offset": 87,
+      "length": 2,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Style",
+        "id": "GrazieStyle",
+        "severity": "STYLE_SUGGESTION",
+        "attribute_key": "TEXT_STYLE_SUGGESTION"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/docs/simulation-output.txt"
+      },
+      "highlighted_element": "0%",
+      "language": "TEXT",
+      "description": "Long sentences (57 words here) are harder to read, according to the research; consider splitting"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/docs/simulation-output.txt",
+      "line": 65,
+      "offset": 88,
+      "length": 2,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Style",
+        "id": "GrazieStyle",
+        "severity": "STYLE_SUGGESTION",
+        "attribute_key": "TEXT_STYLE_SUGGESTION"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/docs/simulation-output.txt"
+      },
+      "highlighted_element": "8%",
+      "language": "TEXT",
+      "description": "Long sentences (57 words here) are harder to read, according to the research; consider splitting"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/AI_SHOWCASE.md",
+      "line": 56,
+      "offset": 321,
+      "length": 10,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Style",
+        "id": "GrazieStyle",
+        "severity": "STYLE_SUGGESTION",
+        "attribute_key": "TEXT_STYLE_SUGGESTION"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/AI_SHOWCASE.md"
+      },
+      "highlighted_element": "verified.\"",
+      "language": "Markdown",
+      "description": "Long sentences (42 words here) are harder to read, according to the research; consider splitting"
+    },
+    {
+      "file": "file://$PROJECT_DIR$/docs/JETBRAINS.md",
+      "line": 87,
+      "offset": 233,
+      "length": 8,
+      "module": "tell-booth-duel",
+      "problem_class": {
+        "name": "Style",
+        "id": "GrazieStyle",
+        "severity": "STYLE_SUGGESTION",
+        "attribute_key": "TEXT_STYLE_SUGGESTION"
+      },
+      "entry_point": {
+        "TYPE": "file",
+        "FQNAME": "file://$PROJECT_DIR$/docs/JETBRAINS.md"
+      },
+      "highlighted_element": "clean-up",
+      "language": "Markdown",
+      "description": "American English uses \u0027cleanup\u0027"
+    }
+  ]
+}

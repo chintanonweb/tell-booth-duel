@@ -1,0 +1,7 @@
+CssInvalidPropertyValue: 8
+CssUnusedSymbol: 8
+GrazieInspection: 2
+GrazieStyle: 5
+HtmlUnknownTarget: 2
+JSAnnotator: 2
+TOTAL: 27
