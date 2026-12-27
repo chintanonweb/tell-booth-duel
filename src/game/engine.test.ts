@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chooseWindowMs,
   createMatch,
   duelConfig,
   forceRound,
@@ -16,7 +17,7 @@ const fastConfig = (over: Partial<MatchConfig> = {}): MatchConfig => ({
   mode: 'duel',
   target: 3,
   timeCapMs: 60_000,
-  chooseMs: 2000,
+  chooseMsByRound: [2000],
   lockBeatMs: 400,
   revealMs: 1000,
   suddenMaxRounds: 3,
@@ -33,7 +34,8 @@ describe('duelConfig', () => {
     expect(c.mode).toBe('duel');
     expect(c.target).toBe(5);
     expect(c.timeCapMs).toBe(45_000);
-    expect(c.chooseMs).toBe(TIMING_DEFAULTS.chooseMs);
+    expect(c.chooseMsByRound).toEqual(TIMING_DEFAULTS.chooseMsByRound);
+    expect(c.chooseMsByRound).toEqual([8000, 3500, 2500]);
     expect(c.lockBeatMs).toBe(TIMING_DEFAULTS.lockBeatMs);
     expect(c.revealMs).toBe(TIMING_DEFAULTS.revealMs);
   });
@@ -138,6 +140,97 @@ describe('selection and lock privacy', () => {
     expect(s.chooseLeftMs).toBe(2000);
     expect(s.armed).toEqual(['STRIKE', null]);
     expect(s.last).toEqual(['STRIKE', 'CHARGE']);
+  });
+});
+
+describe('choose windows by round', () => {
+  /** Play a round with both picks and stop exactly when the next choose phase begins. */
+  const completeRound = (st: MatchState, a: Action, b: Action): MatchState => {
+    let next = selectAction(st, 0, a);
+    next = selectAction(next, 1, b);
+    return stepMatch(next, next.lockLeftMs + next.config.revealMs);
+  };
+  /** Let the choose window expire (both auto-play GUARD, clash) and finish the reveal. */
+  const autoClashRound = (st: MatchState): MatchState => {
+    let next = stepMatch(st, st.chooseLeftMs);
+    return stepMatch(next, next.lockLeftMs + next.config.revealMs);
+  };
+
+  it('opens round 1 for 8 s, round 2 for 3.5 s and round 3 onward for 2.5 s', () => {
+    let s = createMatch(duelConfig(45));
+    expect(s.round).toBe(1);
+    expect(s.chooseLeftMs).toBe(8000);
+    expect(chooseWindowMs(s.config, 1)).toBe(8000);
+    expect(chooseWindowMs(s.config, 2)).toBe(3500);
+    expect(chooseWindowMs(s.config, 3)).toBe(2500);
+    expect(chooseWindowMs(s.config, 9)).toBe(2500);
+
+    // Round 1 auto-fills only at the 8 s limit.
+    s = stepMatch(s, 7999);
+    expect(s.phase).toBe('choose');
+    const auto = stepMatch(s, 1);
+    expect(auto.phase).toBe('locked');
+    expect(auto.choices).toEqual(['GUARD', 'GUARD']);
+    expect(auto.auto).toEqual([true, true]);
+
+    // Round 2 gets 3.5 s; round 3 and 4 get 2.5 s.
+    const long = { ...duelConfig(45), target: 99 };
+    let d = createMatch(long);
+    d = completeRound(d, 'STRIKE', 'CHARGE');
+    expect(d.round).toBe(2);
+    expect(d.chooseLeftMs).toBe(3500);
+    d = completeRound(d, 'STRIKE', 'CHARGE');
+    expect(d.round).toBe(3);
+    expect(d.chooseLeftMs).toBe(2500);
+    d = completeRound(d, 'STRIKE', 'CHARGE');
+    expect(d.round).toBe(4);
+    expect(d.chooseLeftMs).toBe(2500);
+  });
+
+  it('auto-plays the previous move when a later round window expires', () => {
+    let s = createMatch(duelConfig(45));
+    s = completeRound(s, 'GUARD', 'STRIKE'); // round 1 WIN, P1 armed GUARD, last GUARD/STRIKE
+    expect(s.round).toBe(2);
+    expect(s.chooseLeftMs).toBe(3500);
+    // P1 picks CHARGE; P2 never picks -> at 3.5 s P2 auto-plays STRIKE, P1's CHARGE loses to STRIKE.
+    s = selectAction(s, 0, 'CHARGE');
+    s = stepMatch(s, 3499);
+    expect(s.phase).toBe('choose');
+    expect(s.chooseLeftMs).toBe(1);
+    s = stepMatch(s, 1);
+    expect(s.phase).toBe('locked');
+    expect(s.choices).toEqual(['CHARGE', 'STRIKE']);
+    expect(s.auto).toEqual([false, true]);
+  });
+
+  it('supports custom schedules, repeats the last window, and clamps bad values', () => {
+    const cfg = fastConfig({ target: 99, chooseMsByRound: [1000, 500] });
+    let s = createMatch(cfg);
+    expect(s.chooseLeftMs).toBe(1000);
+    s = completeRound(s, 'STRIKE', 'CHARGE');
+    expect(s.chooseLeftMs).toBe(500);
+    s = completeRound(s, 'STRIKE', 'CHARGE');
+    expect(s.chooseLeftMs).toBe(500);
+    expect(chooseWindowMs({ chooseMsByRound: [] }, 1)).toBe(0);
+    expect(chooseWindowMs({ chooseMsByRound: [-50, Number.NaN] }, 1)).toBe(0);
+    expect(createMatch(fastConfig({ chooseMsByRound: [] })).chooseLeftMs).toBe(0);
+  });
+
+  it('uses the last window for sudden-death rounds', () => {
+    let s = withFast({ target: 99, timeCapMs: 2000 });
+    s = autoClashRound(s); // round 1 expires at the 2 s choose limit; clash 0-0 pushes elapsed past the cap
+    expect(s.sudden).toBe(true);
+    expect(s.round).toBe(2);
+    expect(s.chooseLeftMs).toBe(2000); // single-entry fast schedule repeats
+    // Default duel schedule: cap reached after rounds 1 and 2, so sudden death starts at round 3 with 2.5 s.
+    let d = createMatch({ ...duelConfig(45), target: 99, timeCapMs: 11_000 });
+    d = autoClashRound(d);
+    expect(d.sudden).toBe(false);
+    expect(d.round).toBe(2);
+    d = autoClashRound(d);
+    expect(d.sudden).toBe(true);
+    expect(d.round).toBe(3);
+    expect(d.chooseLeftMs).toBe(2500);
   });
 });
 

@@ -3,7 +3,7 @@
 > tsx scripts/simulate.ts
 
 TELL balance simulation — real engine + bots
-N = 400 matches per pairing, target 5, cap 45 s, timings {"chooseMs":2200,"lockBeatMs":450,"revealMs":1600,"suddenMaxRounds":3}
+N = 400 matches per pairing, target 5, cap 45 s, timings {"chooseMsByRound":[8000,3500,2500],"lockBeatMs":450,"revealMs":1600,"suddenMaxRounds":3}
 
 == ROOKIE vs player policies (player P1) ==
 policy        | player win% | avg rounds | avg dur | TELLs | READs | House call acc | House calls
@@ -40,6 +40,10 @@ counterLast            54.5%       96.0%       29.5%       29.5%       34.0%    
 counterArmed           54.5%       96.0%       29.5%       29.5%       34.0%       26.0%
 safe                   62.0%       97.5%       68.5%       68.5%       49.0%       29.5%
 mixNoRepeat            54.5%       53.5%       66.0%       66.0%       66.0%       56.0%
+
+== Duel length with the new choose windows (both players pause for 80% of each round window before picking) ==
+matches 3600 | avg 36.9 s | p95 57.9 s | max 57.9 s | avg rounds 7.8 | reached 45 s cap 32.1%
+Note: the 45 s cap finishes the round in progress, so paced duels average about 37 s and stay under about a minute at p95.
 
 == Ladder stages as configured ==
 -- ROOKIE first to 2

@@ -72,7 +72,7 @@ describe('ActionPad', () => {
 });
 
 describe('Arena public rendering', () => {
-  const cfg = { ...duelConfig(45), target: 5, chooseMs: 2000, lockBeatMs: 100, revealMs: 500 };
+  const cfg = { ...duelConfig(45), target: 5, chooseMsByRound: [2000], lockBeatMs: 100, revealMs: 500 };
 
   it('renders the choose prompt without any unrevealed pick', () => {
     let s = createMatch(cfg);

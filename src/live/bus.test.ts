@@ -11,7 +11,7 @@ import {
 
 describe('buildLiveMatch (public snapshot)', () => {
   it('never contains unrevealed choices, armed is public, and lastOutcome appears only after reveal', () => {
-    const cfg = { ...duelConfig(45), chooseMs: 2000, lockBeatMs: 400, revealMs: 1000, target: 5 };
+    const cfg = { ...duelConfig(45), chooseMsByRound: [2000], lockBeatMs: 400, revealMs: 1000, target: 5 };
     let s = createMatch(cfg);
 
     // P1 has secretly picked GUARD. The board snapshot must not expose it.

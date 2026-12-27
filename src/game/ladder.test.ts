@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   LADDER_LENGTH,
   LADDER_STAGES,
+  ROOKIE_RETRIES,
   createLadderStageConfig,
+  nextLadderStep,
   stageDef,
   summarizeLadderRun,
   type StageResult,
@@ -27,7 +29,7 @@ describe('ladder configuration', () => {
       expect(cfg.target).toBe(LADDER_STAGES[i]!.target);
       expect(cfg.timeCapMs).toBe(LADDER_STAGES[i]!.capMs);
       expect(cfg.stage).toEqual({ index: i, bot: LADDER_STAGES[i]!.bot, label: LADDER_STAGES[i]!.name });
-      expect(cfg.chooseMs).toBe(2200);
+      expect(cfg.chooseMsByRound).toEqual([8000, 3500, 2500]);
       expect(cfg.lockBeatMs).toBe(450);
       expect(cfg.revealMs).toBe(1600);
     }
@@ -80,5 +82,28 @@ describe('summarizeLadderRun', () => {
   it('ignores negative durations defensively', () => {
     const run = summarizeLadderRun([stage(0, true, -500)]);
     expect(run.totalMs).toBe(0);
+  });
+});
+
+
+describe('Rookie rematch', () => {
+  it('grants exactly one retry after a loss to Rookie', () => {
+    expect(ROOKIE_RETRIES).toBe(1);
+    const first = nextLadderStep(0, false, false);
+    expect(first).toEqual({ action: 'retry', retryUsed: true, nextStageIndex: 0 });
+    const second = nextLadderStep(0, false, true);
+    expect(second).toEqual({ action: 'summary', retryUsed: true, nextStageIndex: 0 });
+  });
+
+  it('does not grant a retry for losses to Analyst or The House', () => {
+    expect(nextLadderStep(1, false, false).action).toBe('summary');
+    expect(nextLadderStep(2, false, false).action).toBe('summary');
+    expect(nextLadderStep(2, false, true).action).toBe('summary');
+  });
+
+  it('moves to the next stage on a win and summarises after clearing The House', () => {
+    expect(nextLadderStep(0, true, false)).toEqual({ action: 'next', retryUsed: false, nextStageIndex: 1 });
+    expect(nextLadderStep(1, true, true)).toEqual({ action: 'next', retryUsed: true, nextStageIndex: 2 });
+    expect(nextLadderStep(2, true, false)).toEqual({ action: 'summary', retryUsed: false, nextStageIndex: 2 });
   });
 });

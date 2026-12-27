@@ -9,12 +9,25 @@ import type {
   Winner,
 } from './types';
 
+/** Choose windows by round: 8 s for round 1, 3.5 s for round 2, then 2.5 s for every later round. */
 export const TIMING_DEFAULTS = {
-  chooseMs: 2200,
+  chooseMsByRound: [8000, 3500, 2500] as readonly number[],
   lockBeatMs: 450,
   revealMs: 1600,
   suddenMaxRounds: 3,
 } as const;
+
+/**
+ * The choose window for a 1-based round. Round 1 uses the first entry, round 2 the second, and
+ * round 3 onward (including sudden-death rounds) the last entry. A single-entry list repeats.
+ */
+export function chooseWindowMs(config: Pick<MatchConfig, 'chooseMsByRound'>, round: number): number {
+  const list = config.chooseMsByRound;
+  if (!list || list.length === 0) return 0;
+  const index = Math.min(Math.max(1, Math.floor(round)), list.length) - 1;
+  const value = list[index] ?? list[list.length - 1] ?? 0;
+  return Math.max(0, Number.isFinite(value) ? value : 0);
+}
 
 export const DUEL_TARGET = 5;
 
@@ -30,19 +43,22 @@ export function duelConfig(seconds: number = 45): MatchConfig {
 }
 
 export function createMatch(config: MatchConfig): MatchState {
+  const rawSchedule = config.chooseMsByRound && config.chooseMsByRound.length > 0 ? config.chooseMsByRound : [0];
+  const chooseMsByRound = rawSchedule.map((value) => Math.max(0, Number.isFinite(value) ? value : 0));
+  const normalized: MatchConfig = {
+    ...config,
+    chooseMsByRound,
+    lockBeatMs: Math.max(0, config.lockBeatMs),
+    revealMs: Math.max(0, config.revealMs),
+    suddenMaxRounds: Math.max(1, config.suddenMaxRounds),
+    target: Math.max(1, config.target),
+  };
   return {
-    config: {
-      ...config,
-      chooseMs: Math.max(0, config.chooseMs),
-      lockBeatMs: Math.max(0, config.lockBeatMs),
-      revealMs: Math.max(0, config.revealMs),
-      suddenMaxRounds: Math.max(1, config.suddenMaxRounds),
-      target: Math.max(1, config.target),
-    },
+    config: normalized,
     phase: 'choose',
     round: 1,
     elapsedMs: 0,
-    chooseLeftMs: Math.max(0, config.chooseMs),
+    chooseLeftMs: chooseWindowMs(normalized, 1),
     lockLeftMs: 0,
     revealLeftMs: 0,
     choices: [null, null],
@@ -147,7 +163,7 @@ function resolveRound(s: MatchState): void {
 function startNextRound(s: MatchState, sudden: boolean): void {
   s.round += 1;
   s.phase = 'choose';
-  s.chooseLeftMs = s.config.chooseMs;
+  s.chooseLeftMs = chooseWindowMs(s.config, s.round);
   s.lockLeftMs = 0;
   s.revealLeftMs = 0;
   s.choices = [null, null];

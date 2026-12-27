@@ -42,14 +42,14 @@ export function stageDef(index: number): LadderStageDef {
   return def;
 }
 
-/** Build the engine config for a ladder stage (index 0..2). */
-export function createLadderStageConfig(index: number, chooseMs?: number): MatchConfig {
+/** Build the engine config for a ladder stage (index 0..2). Uses the same round choose windows as the duel. */
+export function createLadderStageConfig(index: number, chooseMsByRound: readonly number[] = TIMING_DEFAULTS.chooseMsByRound): MatchConfig {
   const def = stageDef(index);
   return {
     mode: 'ladder',
     target: def.target,
     timeCapMs: def.capMs,
-    chooseMs: chooseMs ?? TIMING_DEFAULTS.chooseMs,
+    chooseMsByRound,
     lockBeatMs: TIMING_DEFAULTS.lockBeatMs,
     revealMs: TIMING_DEFAULTS.revealMs,
     suddenMaxRounds: TIMING_DEFAULTS.suddenMaxRounds,
@@ -83,4 +83,30 @@ export function summarizeLadderRun(results: StageResult[]): {
     else break;
   }
   return { cleared, totalMs, wonRun: cleared === LADDER_LENGTH, stageResults: results.slice() };
+}
+
+
+/** How many rematches a player gets after losing on stage 1 (Rookie). */
+export const ROOKIE_RETRIES = 1;
+
+export type LadderStepAction = 'retry' | 'next' | 'summary';
+
+export interface LadderStep {
+  action: LadderStepAction;
+  /** Whether the one Rookie rematch has been used after this step. */
+  retryUsed: boolean;
+  nextStageIndex: number;
+}
+
+/**
+ * Decide what happens after a stage ends. A loss to Rookie on the first attempt grants one rematch
+ * (so nobody is out after two rounds); a second Rookie loss, or any loss to Analyst / The House, ends the run.
+ */
+export function nextLadderStep(stageIndex: number, playerWon: boolean, retryUsed: boolean): LadderStep {
+  if (playerWon) {
+    if (stageIndex < LADDER_LENGTH - 1) return { action: 'next', retryUsed, nextStageIndex: stageIndex + 1 };
+    return { action: 'summary', retryUsed, nextStageIndex: stageIndex };
+  }
+  if (stageIndex === 0 && !retryUsed) return { action: 'retry', retryUsed: true, nextStageIndex: 0 };
+  return { action: 'summary', retryUsed, nextStageIndex: stageIndex };
 }

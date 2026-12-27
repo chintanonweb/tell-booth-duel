@@ -22,8 +22,8 @@ A 45-second, two-player mind game for a Cloud9 booth — legible from ten feet a
 | **Players** | Two friends share one screen. **Two controllers are the recommended booth setup** (P1 on pad 1, P2 on pad 2); one keyboard (`A S D` vs `J K L`) and the touch tiles stay as fallbacks. |
 | **Cycle** | STRIKE beats CHARGE · CHARGE beats GUARD · GUARD beats STRIKE · same move = CLASH (no points). |
 | **The TELL rule** | Your winning move is armed as a **TELL** for the next round. If you repeat it, that round is worth **2 points** to whoever wins it: land the repeat for a **TELL +2**, or catch it for a **READ +2**. Switch moves and it is a normal +1. |
-| **Match** | First to 5 points, 45-second cap (30/45/60 in Ops). The round in progress always finishes; a tie at the cap goes to sudden-death rounds. |
-| **Solo** | **The Ladder:** beat Rookie (first to 2), Analyst (first to 3), then **The House** (first to 4). The House studies your patterns during the run, plays the counter, and reports the strongest tell the data can support (or says there is not enough yet). |
+| **Match** | First to 5 points, 45-second cap (30/45/60 in Ops). The round in progress always finishes; a tie at the cap goes to sudden-death rounds. A typical duel ends in about a minute including the final round. |
+| **Solo** | **The Ladder:** beat Rookie (first to 2), Analyst (first to 3), then **The House** (first to 4). Lose to Rookie on the first try and you get one rematch, so nobody is out after two rounds. The House studies your patterns during the run, plays the counter, and reports the strongest tell the data can support (or says there is not enough yet). |
 | **The Crown** | King-of-the-hill champion: the latest duel winner holds the Crown and extends their reign with every consecutive win. |
 | **Booth OS** | A second-monitor **live board** (`?screen=board`) and a PIN-gated **Ops console** (`?screen=ops`). Everything works offline after the first load. |
 
@@ -69,7 +69,7 @@ More in [`docs/screenshots/`](docs/screenshots).
 
 ## Rules in detail
 
-- **Round flow:** CHOOSE (2.2 s window) → both picks are locked → 0.45 s lock beat → REVEAL (1.6 s). Picking early locks you in only once *both* players have chosen; you can change your mind while the window is open. If the window expires, a player who has not chosen automatically plays their previous move (first round: GUARD).
+- **Round flow:** CHOOSE (8 s window in round 1, 3.5 s in round 2, 2.5 s from round 3 on — these windows live in the engine config) → both picks are locked → 0.45 s lock beat → REVEAL (1.6 s). The three verbs stay on screen during the first-round wait. Picking early locks you in only once *both* players have chosen; you can change your mind while the window is open. If the window expires, a player who has not chosen automatically plays their previous move (first round: GUARD).
 - **Scoring:** a normal round win is **+1**. Only the previous round's winner can be armed. At most one TELL is active at a time.
   - Armed player repeats and wins → **TELL**, +2 for the armed player. Their repeat becomes the next TELL.
   - Armed player repeats and loses → **READ**, +2 for the opponent. The opponent's winning move becomes the next TELL.
@@ -101,6 +101,7 @@ More in [`docs/screenshots/`](docs/screenshots).
 - **Bots** (`src/game/bots.ts`): Rookie, Analyst, and The House (a context-Markov scouting model with backoff and a counter-habit prior). They only see public history — never the player's current pick.
 - **Persistence:** IndexedDB via `idb` (with an in-memory fallback and warning in Ops). No backend.
 - **Live sync:** BroadcastChannel with a localStorage `storage`-event fallback; same-origin, same-profile, offline.
+- **Controllers:** Gamepad API polling for two players (`src/game/gamepad.ts` + `src/hooks/useGamepads.ts`), with connect / disconnect / reconnect handling; keyboard and touch remain fallbacks.
 - **Audio:** Web Audio synthesizer (`src/audio/sfx.ts`) — original sounds, zero audio assets.
 - **PWA:** `vite-plugin-pwa` (Workbox precache, auto-update, manifest, original icons).
 - **Fonts:** Space Grotesk Variable + JetBrains Mono Variable, self-hosted through `@fontsource`, OFL licensed.
@@ -130,9 +131,9 @@ More detail: [METHODOLOGY.md](METHODOLOGY.md).
 ## Testing
 
 ```bash
-npm test              # 113 unit + component tests
+npm test              # 258 unit + component tests
 npm run test:coverage # domain coverage report (thresholds enforced)
-npm run test:e2e      # 9 Playwright tests against the production preview
+npm run test:e2e      # 11 Playwright tests against the production preview
 npm run sim           # reproducible bot/policy balance simulation
 ```
 

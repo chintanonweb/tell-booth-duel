@@ -28,8 +28,11 @@ export interface MatchConfig {
   target: number;
   /** Overall time cap in milliseconds. Rounds in progress when the cap hits are completed. */
   timeCapMs: number;
-  /** Time a round stays open for choosing, in ms. */
-  chooseMs: number;
+  /**
+   * Time each round stays open for choosing, in ms: [round 1, round 2, round 3+].
+   * The last value repeats for every later round (including sudden death).
+   */
+  chooseMsByRound: readonly number[];
   /** Anticipation beat after both players are locked, before the reveal. */
   lockBeatMs: number;
   /** Duration of the reveal phase. */
