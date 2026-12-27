@@ -166,3 +166,39 @@ export function shortPadName(id: string | null | undefined): string {
   const cleaned = id.replace(/\(.*?\)/g, '').replace(/vendor:\s*[0-9a-f]+/gi, '').trim();
   return cleaned.length > 0 ? cleaned.slice(0, 32) : 'Controller';
 }
+
+export interface PadButtonPress {
+  padIndex: number;
+  button: number;
+}
+
+/**
+ * Edge tracker for arbitrary face/D-pad buttons on any connected pad (used by menu screens and
+ * the result-panel initials picker). Independent from seat assignment; any pad can drive it.
+ */
+export function createPadButtonTracker(watch: readonly number[]): { poll(pads: ReadonlyArray<GamepadLike | null | undefined>): PadButtonPress[] } {
+  const watched = [...new Set(watch)];
+  let previous = new Map<number, boolean[]>();
+  return {
+    poll(pads) {
+      const byIndex = new Map<number, GamepadLike>();
+      for (const pad of pads ?? []) {
+        if (!pad || pad.connected === false || typeof pad.index !== 'number') continue;
+        if (!byIndex.has(pad.index)) byIndex.set(pad.index, pad);
+      }
+      const events: PadButtonPress[] = [];
+      const next = new Map<number, boolean[]>();
+      for (const [index, pad] of byIndex) {
+        const states = watched.map((button) => buttonDown(pad.buttons?.[button]));
+        const before = previous.get(index);
+        next.set(index, states);
+        if (!before) continue;
+        for (let i = 0; i < watched.length; i += 1) {
+          if (states[i] && !before[i]) events.push({ padIndex: index, button: watched[i] as number });
+        }
+      }
+      previous = next;
+      return events;
+    },
+  };
+}

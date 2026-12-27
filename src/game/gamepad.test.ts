@@ -191,3 +191,24 @@ describe('navigator.getGamepads adapter', () => {
     }
   });
 });
+
+describe('raw button edge tracker (menus and result picker)', () => {
+  it('fires edges for watched face and D-pad buttons on any connected pad', async () => {
+    const { createPadButtonTracker } = await import('./gamepad');
+    const tracker = createPadButtonTracker([0, 1, 12, 15]);
+    // First sight is a baseline: a held button never fires.
+    expect(tracker.poll([pad(0, [0]), pad(1)])).toEqual([]);
+    expect(tracker.poll([pad(0), pad(1)])).toEqual([]);
+    expect(tracker.poll([pad(0, [12]), pad(1)])).toEqual([{ padIndex: 0, button: 12 }]);
+    // Held -> no repeat.
+    expect(tracker.poll([pad(0, [12]), pad(1)])).toEqual([]);
+    // A second pad can drive the same menu; unwatched buttons are ignored.
+    expect(tracker.poll([pad(0), pad(1, [15])])).toEqual([{ padIndex: 1, button: 15 }]);
+    expect(tracker.poll([pad(0, [2]), pad(1)])).toEqual([]); // button 2 not watched
+    // Disconnect and reconnect with a button held: reconnect is a new baseline.
+    expect(tracker.poll([pad(0, [1], false), pad(1)])).toEqual([]);
+    expect(tracker.poll([pad(0, [1], true), pad(1)])).toEqual([]);
+    tracker.poll([pad(0), pad(1)]);
+    expect(tracker.poll([pad(0, [1]), pad(1)])).toEqual([{ padIndex: 0, button: 1 }]);
+  });
+});

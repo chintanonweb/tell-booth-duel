@@ -167,17 +167,13 @@ describe('AttractScreen', () => {
   it('shows the Crown, top duelist and wires its actions', () => {
     const onStart = vi.fn();
     const onRules = vi.fn();
-    const onBoard = vi.fn();
-    const onOps = vi.fn();
     const onToggleSound = vi.fn();
     render(
       <AttractScreen
-        crown={{ name: 'ACE', reign: 3, since: Date.now() }}
+        crown={{ name: 'ACE', reign: 3, since: Date.now(), side: 2 }}
         topDuelist={{ name: 'IVY', wins: 4, matches: 5, winRate: 0.8 }}
         onStart={onStart}
         onOpenRules={onRules}
-        onOpenBoard={onBoard}
-        onOpenOps={onOps}
         soundOn
         onToggleSound={onToggleSound}
       />,
@@ -186,14 +182,13 @@ describe('AttractScreen', () => {
     expect(screen.getByTestId('attract-crown')).toHaveTextContent('ACE');
     expect(screen.getByTestId('attract-crown')).toHaveTextContent('REIGN ×3');
     expect(screen.getByText('IVY')).toBeInTheDocument();
+    // Staff links moved off the main attract screen (they live on Mode now; B/O shortcuts remain).
+    expect(screen.queryByRole('button', { name: 'Board' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ops' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('start-button'));
-    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Ops' }));
     fireEvent.click(screen.getByRole('button', { name: 'Full rules' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mute sound' }));
     expect(onStart).toHaveBeenCalledTimes(1);
-    expect(onBoard).toHaveBeenCalledTimes(1);
-    expect(onOps).toHaveBeenCalledTimes(1);
     expect(onRules).toHaveBeenCalledTimes(1);
     expect(onToggleSound).toHaveBeenCalledTimes(1);
   });
@@ -205,8 +200,6 @@ describe('AttractScreen', () => {
         topDuelist={null}
         onStart={() => {}}
         onOpenRules={() => {}}
-        onOpenBoard={() => {}}
-        onOpenOps={() => {}}
         soundOn={false}
         onToggleSound={() => {}}
       />,
@@ -224,14 +217,31 @@ describe('ModeScreen', () => {
     const onDuel = vi.fn();
     const onLadder = vi.fn();
     const onBack = vi.fn();
-    render(<ModeScreen crown={null} settings={settings} onDuel={onDuel} onLadder={onLadder} onBack={onBack} onOpenRules={() => {}} />);
+    const onBoard = vi.fn();
+    const onOps = vi.fn();
+    render(
+      <ModeScreen
+        crown={null}
+        settings={settings}
+        onDuel={onDuel}
+        onLadder={onLadder}
+        onBack={onBack}
+        onOpenRules={() => {}}
+        onOpenBoard={onBoard}
+        onOpenOps={onOps}
+      />,
+    );
     expect(screen.getByText('Two ways to play')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('mode-duel'));
     fireEvent.click(screen.getByTestId('mode-ladder'));
     fireEvent.click(screen.getByTestId('mode-back'));
+    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ops' }));
     expect(onDuel).toHaveBeenCalledTimes(1);
     expect(onLadder).toHaveBeenCalledTimes(1);
     expect(onBack).toHaveBeenCalledTimes(1);
+    expect(onBoard).toHaveBeenCalledTimes(1);
+    expect(onOps).toHaveBeenCalledTimes(1);
   });
 
   it('auto-returns to attract after 25 s idle in booth mode, and activity resets the timer', () => {

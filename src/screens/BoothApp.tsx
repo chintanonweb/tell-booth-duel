@@ -125,8 +125,6 @@ export function BoothApp() {
           topDuelist={topDuelist}
           onStart={goMode}
           onOpenRules={() => setRulesOpen(true)}
-          onOpenBoard={openBoardWindow}
-          onOpenOps={() => window.location.assign(screenUrl('ops'))}
           soundOn={api.settings.sound}
           onToggleSound={toggleSound}
         />
@@ -140,6 +138,9 @@ export function BoothApp() {
           onLadder={() => setView('ladder')}
           onBack={goAttract}
           onOpenRules={() => setRulesOpen(true)}
+          onOpenBoard={openBoardWindow}
+          onOpenOps={() => window.location.assign(screenUrl('ops'))}
+          controllerActive={!rulesOpen}
         />
       ) : null}
 

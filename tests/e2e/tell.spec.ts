@@ -424,6 +424,9 @@ test.describe('TELL booth flows', () => {
 
     // Round 1: both GUARD (D, L) -> CLASH. Both bump back surprised, never dizzy; no flying score.
     await page.waitForSelector(T.arenaChoose, { timeout: 8000 });
+    // The match clock is paused during round 1's choose window, then runs from the lock beat on.
+    await expect(page.getByTestId('clock-paused')).toHaveText('PAUSED');
+    await expect(page.getByTestId('duel-clock')).toHaveAttribute('data-paused', 'true');
     await page.keyboard.press('KeyD');
     await expect(page.getByTestId('panel-p1').getByTestId('status-locked')).toBeVisible();
     await page.keyboard.press('KeyL');
@@ -431,6 +434,8 @@ test.describe('TELL booth flows', () => {
     await expect(page.getByTestId('fighter-p1')).toHaveAttribute('data-pose', 'locked');
     await expect(page.getByTestId('fighter-p2')).toHaveAttribute('data-pose', 'locked');
     await page.waitForSelector(T.arenaReveal, { timeout: 3000 });
+    await expect(page.getByTestId('clock-paused')).toHaveCount(0);
+    await expect(page.getByTestId('duel-clock')).toHaveAttribute('data-paused', 'false');
     await expect(page.getByTestId('banner-headline')).toHaveText('CLASH!', { timeout: 2000 });
     await expect(page.getByTestId('banner-verb')).toContainText('Same move');
     await expect(page.getByTestId('score-fly')).toHaveCount(0);
@@ -609,6 +614,130 @@ test.describe('TELL booth flows', () => {
     await expect(page.getByTestId('result-title')).toHaveText('PLAYER 1 TAKES IT');
     await expect(page.getByTestId('result-score-p1')).toHaveText('5');
     await expect(page.getByTestId('result-score-p2')).toHaveText('0');
+  });
+
+  test('controllers run the whole loop: attract, mode, duel, initials, save, rematch, menu with no keyboard, mouse or touch', async ({ page }) => {
+    await page.addInitScript(() => {
+      const makeButtons = () => Array.from({ length: 16 }, () => ({ pressed: false, value: 0, touched: false }));
+      const pads = [0, 1].map((index) => ({
+        index,
+        id: `Loop Pad ${index + 1} (STANDARD GAMEPAD Vendor: 045e Product: 02fd)`,
+        connected: true,
+        mapping: 'standard',
+        timestamp: 0,
+        axes: [0, 0, 0, 0],
+        buttons: makeButtons(),
+      }));
+      const w = window as unknown as {
+        __loopPadSet: (index: number, button: number, down: boolean) => void;
+      };
+      Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+      w.__loopPadSet = (index, button, down) => {
+        const pad = pads[index];
+        if (!pad) return;
+        pad.buttons[button] = { pressed: Boolean(down), value: down ? 1 : 0, touched: Boolean(down) };
+        pad.timestamp = performance.now();
+      };
+    });
+
+    const tap = async (index: number, button: number): Promise<void> => {
+      await page.evaluate(
+        ([i, b]) => (window as unknown as { __loopPadSet: (index: number, button: number, down: boolean) => void }).__loopPadSet(i, b, true),
+        [index, button] as const,
+      );
+      await page.waitForTimeout(90);
+      await page.evaluate(
+        ([i, b]) => (window as unknown as { __loopPadSet: (index: number, button: number, down: boolean) => void }).__loopPadSet(i, b, false),
+        [index, button] as const,
+      );
+      await page.waitForTimeout(90);
+    };
+
+    const playThreeRoundWinWithPads = async (): Promise<void> => {
+      await page.waitForSelector(T.arenaChoose, { timeout: 8000 });
+      for (let round = 0; round < 3; round += 1) {
+        if (round > 0) await page.waitForSelector(T.arenaChoose, { timeout: 7000 });
+        // P1 GUARD = pad 0 button X (2); P2 STRIKE = pad 1 button A (0) -> P1 wins every round (WIN, TELL, TELL).
+        await tap(0, 2);
+        await expect(page.getByTestId('panel-p1').getByTestId('status-locked')).toBeVisible();
+        await tap(1, 0);
+        await page.waitForSelector(T.arenaReveal, { timeout: 4000 });
+        await page.waitForFunction(() => !document.querySelector('[data-testid="arena-reveal"]'), { timeout: 5000 });
+      }
+      await page.waitForSelector('[data-testid="match-celebration"]', { timeout: 8000 });
+    };
+
+    // Fresh load: attract -> mode with controller A, mode -> duel with controller A.
+    await page.goto('./');
+    await page.waitForSelector(T.wordmark);
+    await tap(0, 0);
+    await page.waitForSelector(T.modeDuel, { timeout: 5000 });
+    await tap(0, 0);
+    await page.waitForSelector(T.intro, { timeout: 5000 });
+    await page.waitForSelector(T.intro, { state: 'detached', timeout: 6000 });
+
+    // Match 1: win with pads, skip celebration with pad A, type initial 'A' with D-pad up, save + rematch with pad A.
+    await playThreeRoundWinWithPads();
+    await tap(0, 0); // skip celebration (any face button)
+    await page.waitForSelector(T.result, { timeout: 5000 });
+    await expect(page.getByTestId('input-winner')).toHaveValue('');
+    await expect(page.getByTestId('initials-picker')).toBeVisible();
+    await tap(0, 12); // D-pad up on the first winner slot -> A
+    await expect(page.getByTestId('input-winner')).toHaveValue('A');
+    await expect(page.getByTestId('picker-win-0')).toHaveText('A');
+    await tap(0, 0); // A = save + rematch
+    await page.waitForSelector(T.intro, { timeout: 6000 });
+    await page.waitForSelector(T.intro, { state: 'detached', timeout: 6000 });
+
+    // Match 2: same three-round win, skip celebration with pad B, set 'A' again, save + menu with pad B.
+    await playThreeRoundWinWithPads();
+    await tap(0, 1); // skip celebration
+    await page.waitForSelector(T.result, { timeout: 5000 });
+    await tap(0, 12); // A
+    await expect(page.getByTestId('input-winner')).toHaveValue('A');
+    await tap(0, 1); // B = save + menu
+    await page.waitForSelector(T.modeDuel, { timeout: 6000 });
+    // Mode -> attract with pad X (GUARD = back).
+    await tap(0, 2);
+    await page.waitForSelector(T.start, { timeout: 5000 });
+    await expect(page.getByTestId('attract-crown')).toContainText('A');
+    await expect(page.getByTestId('attract-crown')).toContainText('REIGN ×2');
+  });
+
+  test('self-playing attract demo runs after idle, wakes on any key, and never changes stored data', async ({ page, context }) => {
+    await page.goto('./');
+    await page.waitForSelector(T.wordmark);
+    // No input: after ~8 s the attract screen starts playing itself behind the title.
+    await page.waitForSelector('[data-testid="attract-demo"]', { timeout: 12_000 });
+    await expect(page.getByTestId('attract-demo-hint')).toHaveText('PRESS ANY BUTTON');
+    // The demo plays real rounds through the shared FightStage (a reveal happens with bots only).
+    await page.waitForSelector('[data-testid="attract-demo-stage"] [data-testid="arena-reveal"]', { timeout: 16_000 });
+
+    // A separate board window stays idle: the demo never publishes live state or saved data.
+    const board = await context.newPage();
+    await board.goto('./?screen=board');
+    await board.waitForSelector('[data-testid="board"]');
+    await expect(board.getByTestId('board-idle')).toBeVisible();
+    await expect(board.getByTestId('board-duelists')).toContainText('No duels yet');
+    await expect(board.getByTestId('board-ladder')).toContainText('No ladder runs');
+    await expect(board.getByTestId('board-crown')).toContainText('VACANT');
+    await expect(board.locator('[data-testid="board-live-active"]')).toHaveCount(0);
+
+    // Any key wakes the attract screen immediately and is consumed (it does not open mode select).
+    await page.bringToFront();
+    await page.keyboard.press('KeyX');
+    await page.waitForSelector('[data-testid="attract-demo"]', { state: 'detached', timeout: 3000 });
+    await expect(page.getByTestId('wordmark')).toBeVisible();
+    await expect(page.getByTestId('mode-duel')).toHaveCount(0);
+
+    // The Ops dashboard confirms zero saved matches and the Crown still vacant after the demo ran.
+    await page.goto('./?screen=ops');
+    await page.waitForSelector('[data-testid="ops-pin-input"]');
+    await page.fill('[data-testid="ops-pin-input"]', '9000');
+    await page.click('[data-testid="ops-unlock"]');
+    await page.waitForSelector('[data-testid="ops-dashboard"]');
+    await expect(page.getByTestId('ops-stat-today-value')).toHaveText('0');
+    await expect(page.getByTestId('ops-stat-crown')).toContainText('Vacant');
   });
 
   test('offline PWA: app shell reloads and plays with the network disabled', async ({ page, context }) => {

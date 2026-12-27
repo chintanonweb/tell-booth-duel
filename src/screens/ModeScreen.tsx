@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { Crown, Settings } from '../store/types';
+import type { Action } from '../game/types';
+import { useGamepads } from '../hooks/useGamepads';
 import { LADDER_STAGES } from '../game/ladder';
 import { ArrowRightIcon, BackIcon, BotIcon, CrownIcon } from '../components/icons';
 import {
@@ -22,12 +24,33 @@ export interface ModeScreenProps {
   onLadder: () => void;
   onBack: () => void;
   onOpenRules: () => void;
+  /** Staff links moved off the main attract screen. */
+  onOpenBoard?: () => void;
+  onOpenOps?: () => void;
+  /** False while the rules modal is open so controller menu presses do not fire behind it. */
+  controllerActive?: boolean;
 }
 
 const IDLE_MS = 25_000;
 
-export function ModeScreen({ crown, settings, onDuel, onLadder, onBack, onOpenRules }: ModeScreenProps) {
+const DUEL_BEATS = [
+  { name: 'Win a round', text: 'Your winning move becomes your tell.', points: '+1' },
+  { name: 'Repeat it', text: 'Win with the same move again.', points: '+2' },
+  { name: 'Get read', text: 'They beat your repeat and take the points.', points: '+2 THEM' },
+];
+
+export function ModeScreen({ crown, settings, onDuel, onLadder, onBack, onOpenRules, onOpenBoard, onOpenOps, controllerActive = true }: ModeScreenProps) {
   const timerRef = useRef<number | null>(null);
+
+  const onPad = useCallback(
+    (_seat: 0 | 1, action: Action) => {
+      if (action === 'STRIKE') onDuel();
+      else if (action === 'CHARGE') onLadder();
+      else onBack();
+    },
+    [onDuel, onLadder, onBack],
+  );
+  useGamepads({ enabled: controllerActive, onAction: onPad });
 
   useEffect(() => {
     if (!settings.boothAutoReset) return;
@@ -141,6 +164,17 @@ export function ModeScreen({ crown, settings, onDuel, onLadder, onBack, onOpenRu
               </p>
             </div>
 
+            <div className="ps-modecard__stages">
+              {DUEL_BEATS.map((beat, i) => (
+                <div key={beat.name} className="ps-stage-row">
+                  <span className="ps-stage-row__icon">{i + 1}</span>
+                  <span className="ps-stage-row__name">{beat.name}</span>
+                  <span className="ps-stage-row__blurb">{beat.text}</span>
+                  <span className="ps-stage-row__target">{beat.points}</span>
+                </div>
+              ))}
+            </div>
+
             <span className="ps-modecard__cta">
               <span className="ps-modecard__num">1</span>
               START DUEL
@@ -219,7 +253,23 @@ export function ModeScreen({ crown, settings, onDuel, onLadder, onBack, onOpenRu
 
       <footer className="ps-mode__foot">
         <span>Tap a mode or press 1 / 2 · Esc returns to attract</span>
+        <span className="ps-mode__padlegend">Controller: A Duel · B Ladder · X Back</span>
         <span>Touch screens: tap the tiles on your side</span>
+        {onOpenBoard || onOpenOps ? (
+          <span className="ps-mode__staff">
+            Staff:
+            {onOpenBoard ? (
+              <PaperButton variant="paper" size="sm" onClick={onOpenBoard}>
+                Board
+              </PaperButton>
+            ) : null}
+            {onOpenOps ? (
+              <PaperButton variant="paper" size="sm" onClick={onOpenOps}>
+                Ops
+              </PaperButton>
+            ) : null}
+          </span>
+        ) : null}
       </footer>
     </PaperSkyPage>
   );

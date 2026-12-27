@@ -14,6 +14,16 @@ import { CheckIcon, CrownIcon, TrophyIcon } from '../components/icons';
 import { cn, formatSecs, isTypingTarget } from '../lib/misc';
 import { sfx } from '../audio/sfx';
 import { useGamepads } from '../hooks/useGamepads';
+import { createPadButtonTracker, readNavigatorGamepads } from '../game/gamepad';
+import {
+  PAD_DPAD,
+  RESULT_PAD_BUTTONS,
+  clearInitialSlot,
+  slotsFromValue,
+  stepInitialSlot,
+  valueFromSlots,
+  type InitialsSlots,
+} from '../game/initials';
 
 export interface DuelScreenProps {
   store: BoothStore;
@@ -261,6 +271,9 @@ export function MatchEnd(props: DuelResultProps) {
     };
   }, [decisive, celebrating]);
 
+  // Any controller face button (A/B/X) also skips the celebration, just like any key or tap.
+  useGamepads({ enabled: celebrating, onAction: () => setCelebrating(false) });
+
   if (celebrating) return <MatchCelebration state={props.state} />;
   return <DuelResult {...props} />;
 }
@@ -295,6 +308,11 @@ function DuelResult({ state, store, bus, crown, settings, refreshData, onRematch
   const winnerInputRef = useRef<HTMLInputElement>(null);
   const crownRef = useRef(crown);
   crownRef.current = crown;
+
+  // Controller initials picker: 6 slots (winner 0-2, rival 3-5) with blank / A-Z / 0-9.
+  const [winSlots, setWinSlots] = useState<InitialsSlots>(['', '', '']);
+  const [loseSlots, setLoseSlots] = useState<InitialsSlots>(['', '', '']);
+  const [pickerSlot, setPickerSlot] = useState(0);
 
   const tells = state.history.filter((r) => r.outcome === 'TELL').length;
   const reads = state.history.filter((r) => r.outcome === 'READ').length;
@@ -331,6 +349,61 @@ function DuelResult({ state, store, bus, crown, settings, refreshData, onRematch
     },
     [bus, defaultLoser, defaultWinner, isDraw, loserName, onAttract, onMenu, onRematch, refreshData, state, store, winnerName],
   );
+
+  /* Controller support on the initials panel: D-pad edits initials; A saves + rematch; B saves + menu. */
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return undefined;
+    const tracker = createPadButtonTracker(RESULT_PAD_BUTTONS);
+    let raf = 0;
+    let stopped = false;
+    const tick = () => {
+      if (stopped) return;
+      raf = requestAnimationFrame(tick);
+      const events = tracker.poll(readNavigatorGamepads());
+      if (events.length === 0 || saving) return;
+      for (const { button } of events) {
+        if (button === 0) {
+          void handleSave('rematch');
+          return;
+        }
+        if (button === 1) {
+          void handleSave('menu');
+          return;
+        }
+        if (button === PAD_DPAD.left) {
+          setPickerSlot((cur) => (cur + 5) % 6);
+        } else if (button === PAD_DPAD.right) {
+          setPickerSlot((cur) => (cur + 1) % 6);
+        } else if (button === PAD_DPAD.up || button === PAD_DPAD.down) {
+          const delta = button === PAD_DPAD.up ? 1 : -1;
+          if (pickerSlot < 3) {
+            const next = stepInitialSlot(winSlots, pickerSlot, delta);
+            setWinSlots(next);
+            setWinnerName(valueFromSlots(next));
+          } else {
+            const next = stepInitialSlot(loseSlots, pickerSlot - 3, delta);
+            setLoseSlots(next);
+            setLoserName(valueFromSlots(next));
+          }
+        } else if (button === 2) {
+          if (pickerSlot < 3) {
+            const next = clearInitialSlot(winSlots, pickerSlot);
+            setWinSlots(next);
+            setWinnerName(valueFromSlots(next));
+          } else {
+            const next = clearInitialSlot(loseSlots, pickerSlot - 3);
+            setLoseSlots(next);
+            setLoserName(valueFromSlots(next));
+          }
+        }
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+    };
+  }, [handleSave, loseSlots, pickerSlot, saving, winSlots]);
 
   /* Auto-save and return to attract if the result screen is left alone (booth mode). */
   const armIdle = useCallback(() => {
@@ -457,7 +530,11 @@ function DuelResult({ state, store, bus, crown, settings, refreshData, onRematch
                     ref={winnerInputRef}
                     className="pd-input"
                     value={winnerName}
-                    onChange={(e) => setWinnerName(sanitizeName(e.target.value, 3))}
+                    onChange={(e) => {
+                      const next = sanitizeName(e.target.value, 3);
+                      setWinnerName(next);
+                      setWinSlots(slotsFromValue(next));
+                    }}
                     placeholder={isDraw ? 'YOU' : defaultWinner}
                     autoComplete="off"
                     autoCorrect="off"
@@ -476,7 +553,11 @@ function DuelResult({ state, store, bus, crown, settings, refreshData, onRematch
                   <input
                     className="pd-input"
                     value={loserName}
-                    onChange={(e) => setLoserName(sanitizeName(e.target.value, 3))}
+                    onChange={(e) => {
+                      const next = sanitizeName(e.target.value, 3);
+                      setLoserName(next);
+                      setLoseSlots(slotsFromValue(next));
+                    }}
                     placeholder={isDraw ? 'RIVAL' : defaultLoser}
                     autoComplete="off"
                     autoCorrect="off"
@@ -488,6 +569,35 @@ function DuelResult({ state, store, bus, crown, settings, refreshData, onRematch
                     disabled={saving}
                   />
                 </label>
+              </div>
+              <div className="pd-initials" data-testid="initials-picker">
+                <div className="pd-initials__group">
+                  <span className="pd-initials__label">{isDraw ? 'DUELIST A' : 'WINNER'}</span>
+                  {winSlots.map((char, i) => (
+                    <span
+                      key={i}
+                      className={cn('pd-initials__slot', pickerSlot === i && 'is-active')}
+                      data-testid={`picker-win-${i}`}
+                    >
+                      {char || '·'}
+                    </span>
+                  ))}
+                </div>
+                <div className="pd-initials__group">
+                  <span className="pd-initials__label">{isDraw ? 'DUELIST B' : 'RIVAL'}</span>
+                  {loseSlots.map((char, i) => (
+                    <span
+                      key={i}
+                      className={cn('pd-initials__slot', pickerSlot === 3 + i && 'is-active')}
+                      data-testid={`picker-lose-${i}`}
+                    >
+                      {char || '·'}
+                    </span>
+                  ))}
+                </div>
+                <p className="pd-initials__hint">
+                  PAD: D-pad ← → slot · ↑ ↓ letter · X clear · A save + rematch · B save + menu
+                </p>
               </div>
               <p className="pd-result__hint">
                 Initials only — stored on this device. Leave blank to use {isDraw ? 'no names' : `${defaultWinner} / ${defaultLoser}`}.
