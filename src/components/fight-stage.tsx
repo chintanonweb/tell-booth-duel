@@ -10,7 +10,7 @@ import {
 } from '../game/duel-presentation';
 import { formatClock } from '../lib/misc';
 import { Fighter } from './duel-fighters';
-import { DuelBand, DuelTopbar, ImpactSpark, Plaque, ScoreFly, SkyLayer, type PlaqueStatus } from './duel-paper';
+import { DuelBand, DuelTopbar, ImpactSpark, Plaque, ScoreFly, SkyLayer, type PadConnection, type PlaqueStatus } from './duel-paper';
 
 export interface FightSide {
   /** Seat label on the plaque: "PLAYER 1" / "YOU" / "ROOKIE". */
@@ -42,6 +42,8 @@ export interface FightStageProps {
   announcement?: string;
   announcerTestId: string;
   screenTestId?: string;
+  /** Live controller connection state shown in the dock legend. */
+  gamepad?: PadConnection | null;
 }
 
 /**
@@ -69,6 +71,7 @@ export function FightStage({
   announcement,
   announcerTestId,
   screenTestId,
+  gamepad = null,
 }: FightStageProps) {
   const remaining = timeLeftMs(state);
   const lowTime = !state.sudden && remaining <= 10_000;
@@ -206,6 +209,7 @@ export function FightStage({
           onPick={onPick}
           variant={variant}
           soloHints={soloHints}
+          gamepad={gamepad}
         />
         <ScoreFly plan={inReveal ? plan : { ...plan, active: false }} />
 

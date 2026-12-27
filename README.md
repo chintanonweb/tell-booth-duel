@@ -19,7 +19,7 @@ A 45-second, two-player mind game for a Cloud9 booth — legible from ten feet a
 
 | | |
 |---|---|
-| **Players** | Two friends share one screen and one keyboard (`A S D` vs `J K L`), or tap the tiles on a tablet. |
+| **Players** | Two friends share one screen. **Two controllers are the recommended booth setup** (P1 on pad 1, P2 on pad 2); one keyboard (`A S D` vs `J K L`) and the touch tiles stay as fallbacks. |
 | **Cycle** | STRIKE beats CHARGE · CHARGE beats GUARD · GUARD beats STRIKE · same move = CLASH (no points). |
 | **The TELL rule** | Your winning move is armed as a **TELL** for the next round. If you repeat it, that round is worth **2 points** to whoever wins it: land the repeat for a **TELL +2**, or catch it for a **READ +2**. Switch moves and it is a normal +1. |
 | **Match** | First to 5 points, 45-second cap (30/45/60 in Ops). The round in progress always finishes; a tie at the cap goes to sudden-death rounds. |
@@ -47,7 +47,7 @@ More in [`docs/screenshots/`](docs/screenshots).
 
 ## How a booth runs it
 
-1. **Main laptop:** open https://chintanonweb.github.io/tell-booth-duel/ and press `F` for fullscreen (or the fullscreen button). Leave it on the attract screen between visitors.
+1. **Main laptop and controllers:** plug in two controllers (any standard-mapping gamepad; USB or Bluetooth) before doors open. Open https://chintanonweb.github.io/tell-booth-duel/ and press `F` for fullscreen (or the fullscreen button). Leave it on the attract screen between visitors. The gamepad layout is drawn on the duel and ladder screens (A STRIKE · B CHARGE · X GUARD); if a pad drops mid-match, the dock dot goes hollow — reconnect it and play on, or use the keys.
 2. **Second monitor:** connect it to the same laptop and open https://chintanonweb.github.io/tell-booth-duel/?screen=board in a second window of the **same browser profile**. Move that window to the second screen. The board mirrors live matches, then returns to the Crown, leaderboards and queue.
 3. **Staff controls:** open https://chintanonweb.github.io/tell-booth-duel/?screen=ops (or press `B` for the board / `O` for Ops from the attract screen). Default PIN `9000` — change it in Booth settings.
 4. **Queue:** in Ops, add the next players' initials; everyone in line can see "Next up" on the big screen.
@@ -59,10 +59,11 @@ More in [`docs/screenshots/`](docs/screenshots).
 
 | Mode | Player 1 / You | Player 2 | Touch |
 |---|---|---|---|
-| **Duel** | `A` Strike · `S` Charge · `D` Guard | `J` Strike · `K` Charge · `L` Guard | tap the three tiles on your half |
-| **The Ladder** | `A`/`J`/`1` Strike · `S`/`K`/`2` Charge · `D`/`L`/`3` Guard | bot picks itself (after a human-like pause) | tap the three tiles |
+| **Duel (recommended)** | Controller 1: `A` Strike (bottom) · `B` Charge (right) · `X` Guard (left) | Controller 2: `A` Strike · `B` Charge · `X` Guard | tap the three tiles on your half |
+| **Duel (fallback)** | `A` Strike · `S` Charge · `D` Guard | `J` Strike · `K` Charge · `L` Guard | tap the three tiles on your half |
+| **The Ladder** | Controller 1: `A`/`B`/`X` as above, or keys `A`/`J`/`1` Strike · `S`/`K`/`2` Charge · `D`/`L`/`3` Guard | bot picks itself (after a human-like pause) | tap the three tiles |
 
-`Esc` leaves a match and returns to the mode menu. `Space` on the attract screen opens the mode menu. Nothing on screen reveals a pick until both players are locked and the reveal plays.
+`Esc` leaves a match and returns to the mode menu. `Space` on the attract screen opens the mode menu. Nothing on screen reveals a pick until both players are locked and the reveal plays: a controller press gives no pick-specific sound, highlight or animation — the plaque only changes to **LOCKED**. Controllers are assigned in plug-in order (P1 takes the lowest-index pad, P2 the next); disconnect and reconnect are handled live during a match.
 
 ---
 
@@ -162,6 +163,6 @@ Current results are recorded in [docs/TESTING.md](docs/TESTING.md) and the very 
 - Ops PIN is a simple local gate, not security. Initials are not unique identities.
 - The House is tuned as a strong final boss for a short booth run; it is beatable by mixing moves, not by a single fixed pattern.
 - Tested on Chromium (desktop + tablet viewport). The stack is standard web APIs (IndexedDB, BroadcastChannel, Service Worker, Web Audio) with fallbacks, but Safari/Firefox were not part of the automated run.
-- Picks are hidden **on screen**, not physically: two players sharing one keyboard can see each other's hands. For serious booth play prefer a tablet/kiosk with the touch tiles, or agree not to watch hands. The 2.2 s choose window is intentionally quick; the 1.4 s pre-match card shows the controls first.
+- Picks are hidden **on screen**, not physically: two players sharing one keyboard can see each other's hands. That is why **two controllers are the recommended booth setup** (each player holds their own pad) — with keyboard or touch, agree not to watch hands. The pre-match card and the dock draw the controls; the choose window is intentionally quick from round 2 on, with a longer first-round window for new players.
 - The House stage lasts 4–8 rounds, so sometimes there is not enough evidence for a strong tell; the report says so rather than inventing one.
 - Verified without physical arcade hardware or a live event; throughput and fun claims rest on the game design, simulation and automated runs, not on invented booth metrics.

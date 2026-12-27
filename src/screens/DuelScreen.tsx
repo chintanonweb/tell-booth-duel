@@ -13,6 +13,7 @@ import { FightStage } from '../components/fight-stage';
 import { CheckIcon, CrownIcon, TrophyIcon } from '../components/icons';
 import { cn, formatSecs, isTypingTarget } from '../lib/misc';
 import { sfx } from '../audio/sfx';
+import { useGamepads } from '../hooks/useGamepads';
 
 export interface DuelScreenProps {
   store: BoothStore;
@@ -73,6 +74,13 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
     // No pick-specific sound, highlight or animation: the UI only shows the generic LOCKED state.
     setState((prev) => selectAction(prev, player, action));
   }, []);
+
+  /* --------------------------- controllers (pads) ------------------------- */
+  // Two-controller support: P1 is pad 1, P2 is pad 2. Presses only count during the choose phase.
+  const gamepad = useGamepads({
+    enabled: started && state.phase === 'choose',
+    onAction: chooseAction,
+  });
 
   /* --------------------------- keyboard controls -------------------------- */
   useEffect(() => {
@@ -214,6 +222,7 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
       announcement={announcement}
       announcerTestId="duel-announcer"
       screenTestId="paper-duel"
+      gamepad={gamepad}
     />
   );
 }

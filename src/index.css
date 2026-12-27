@@ -4750,12 +4750,46 @@ input {
   line-height: 1;
 }
 
-.pd-padlegend__where {
+.pd-padlegend__seat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: clamp(8.5px, 0.72vw, 10.5px);
+  font-size: clamp(9px, 0.78vw, 11px);
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: rgba(16, 40, 74, 0.6);
+  color: rgba(16, 40, 74, 0.62);
+}
+
+.pd-padlegend__seat i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid rgba(16, 40, 74, 0.45);
+  background: transparent;
+}
+
+.pd-padlegend__seat.is-off i {
+  border-color: rgba(16, 40, 74, 0.42);
+  background: transparent;
+}
+
+.pd-padlegend__seat.is-on {
+  color: #0b6b43;
+}
+
+.pd-padlegend__seat.is-on i {
+  border-color: var(--pd-ink);
+  background: var(--pd-guard);
+  box-shadow: 0 0 0 2px rgba(22, 166, 106, 0.28);
+}
+
+.pd-padlegend__sep {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(16, 40, 74, 0.32);
 }
 
 .pd-padlegend__item {
@@ -7283,11 +7317,22 @@ input {
   --pd-sky-blue: #58b8ff;
   --ring: 0 0 0 3px rgba(12, 127, 218, 0.4);
   color: var(--pd-ink);
-  background: linear-gradient(180deg, #3ba9ff 0%, #7fd2ff 42%, #c9eeff 72%, #ffe8bc 100%);
-  background-attachment: fixed;
+  background: transparent;
 }
 
-/* Ops roots can be narrower than the viewport (centered columns); paint the sky edge to edge behind them. */
+/* Give Ops a continuous full-page Paper Sky backdrop: hide the dark starfield and paint the sky on the page
+   itself, so side gutters and long scrolling pages stay light. */
+html:has(.pd-ops),
+body:has(.pd-ops) {
+  background: linear-gradient(180deg, #3ba9ff 0%, #7fd2ff 34%, #c9eeff 70%, #ffe8bc 100%) !important;
+  background-attachment: scroll !important;
+}
+
+body:has(.pd-ops) .sky-backdrop {
+  display: none;
+}
+
+/* Fallback backdrop for browsers without :has() (and for the root's own stacking context). */
 .pd-ops::before {
   content: '';
   position: fixed;

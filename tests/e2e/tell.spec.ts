@@ -513,6 +513,104 @@ test.describe('TELL booth flows', () => {
     await expect(page.locator('[data-testid="duel-result"] [data-face="x"]')).toHaveCount(1);
   });
 
+  test('two controllers: mocked gamepads play a full duel, survive a disconnect, and never leak a pick', async ({ page }) => {
+    await page.addInitScript(() => {
+      const makeButtons = () => Array.from({ length: 16 }, () => ({ pressed: false, value: 0, touched: false }));
+      const pads = [0, 1].map((index) => ({
+        index,
+        id: `Mock Pad ${index + 1} (STANDARD GAMEPAD Vendor: 045e Product: 02fd)`,
+        connected: true,
+        mapping: 'standard',
+        timestamp: 0,
+        axes: [0, 0, 0, 0],
+        buttons: makeButtons(),
+      }));
+      const w = window as unknown as {
+        __mockPads: typeof pads;
+        __padSet: (index: number, button: number, down: boolean) => void;
+        __padConnect: (index: number, connected: boolean) => void;
+      };
+      w.__mockPads = pads;
+      Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+      w.__padSet = (index, button, down) => {
+        const pad = pads[index];
+        if (!pad) return;
+        pad.buttons[button] = { pressed: Boolean(down), value: down ? 1 : 0, touched: Boolean(down) };
+        pad.timestamp = performance.now();
+      };
+      w.__padConnect = (index, connected) => {
+        const pad = pads[index];
+        if (!pad) return;
+        pad.connected = Boolean(connected);
+        window.dispatchEvent(new Event(connected ? 'gamepadconnected' : 'gamepaddisconnected'));
+      };
+    });
+
+    await startDuel(page);
+    await page.waitForSelector(T.arenaChoose, { timeout: 8000 });
+    await expect(page.getByTestId('pad-status-p1')).toHaveAttribute('data-connected', 'true');
+    await expect(page.getByTestId('pad-status-p2')).toHaveAttribute('data-connected', 'true');
+    await expect(page.getByTestId('pad-legend')).toContainText('STRIKE');
+
+    const tapPad = async (index: number, button: number): Promise<void> => {
+      await page.evaluate(
+        ([i, b]) => (window as unknown as { __padSet: (index: number, button: number, down: boolean) => void }).__padSet(i, b, true),
+        [index, button] as const,
+      );
+      await page.waitForTimeout(80);
+      await page.evaluate(
+        ([i, b]) => (window as unknown as { __padSet: (index: number, button: number, down: boolean) => void }).__padSet(i, b, false),
+        [index, button] as const,
+      );
+      await page.waitForTimeout(80);
+    };
+    const setPad = async (index: number, connected: boolean): Promise<void> => {
+      await page.evaluate(
+        ([i, c]) =>
+          (window as unknown as { __padConnect: (index: number, connected: boolean) => void }).__padConnect(i, c),
+        [index, connected] as const,
+      );
+    };
+
+    // Round 1: P1 GUARD is pad 0 button X (2); P2 STRIKE is pad 1 button A (0). P1 wins 1-0.
+    await tapPad(0, 2);
+    await expect(page.getByTestId('panel-p1').getByTestId('status-locked')).toBeVisible();
+    await expect(page.getByTestId('arena-choose')).not.toContainText('GUARD');
+    await expect(page.getByTestId('arena-choose')).not.toContainText('STRIKE');
+    await tapPad(1, 0);
+    await page.waitForSelector(T.arenaReveal, { timeout: 4000 });
+    await expect(page.getByTestId('callout')).toContainText('P1 takes the round');
+    await page.waitForSelector(T.arenaChoose, { timeout: 6000 });
+
+    // Round 2: P2's pad disconnects mid-match. P1 can still lock; reconnect restores P2, who repeats STRIKE -> TELL.
+    await setPad(1, false);
+    await expect(page.getByTestId('pad-status-p2')).toHaveAttribute('data-connected', 'false');
+    await expect(page.getByTestId('pad-status-p1')).toHaveAttribute('data-connected', 'true');
+    await tapPad(0, 2);
+    await expect(page.getByTestId('panel-p1').getByTestId('status-locked')).toBeVisible();
+    await expect(page.getByTestId('arena-choose')).toBeVisible();
+    await setPad(1, true);
+    await expect(page.getByTestId('pad-status-p2')).toHaveAttribute('data-connected', 'true');
+    await tapPad(1, 0);
+    await page.waitForSelector(T.arenaReveal, { timeout: 4000 });
+    await expect(page.getByTestId('callout')).toContainText('TELL! P1 repeated the armed move');
+    await page.waitForSelector(T.arenaChoose, { timeout: 6000 });
+
+    // Round 3: same two pad buttons -> TELL again, 5-0, match end and result.
+    await tapPad(0, 2);
+    await expect(page.getByTestId('panel-p1').getByTestId('status-locked')).toBeVisible();
+    await tapPad(1, 0);
+    await page.waitForSelector(T.arenaReveal, { timeout: 4000 });
+    await expect(page.getByTestId('callout')).toContainText('TELL! P1 repeated the armed move');
+    await page.waitForSelector('[data-testid="match-celebration"]', { timeout: 8000 });
+    await expect(page.getByTestId('celebration-title')).toHaveText('NIMBUS WINS');
+    await page.keyboard.press('ShiftLeft');
+    await page.waitForSelector(T.result, { timeout: 3000 });
+    await expect(page.getByTestId('result-title')).toHaveText('PLAYER 1 TAKES IT');
+    await expect(page.getByTestId('result-score-p1')).toHaveText('5');
+    await expect(page.getByTestId('result-score-p2')).toHaveText('0');
+  });
+
   test('offline PWA: app shell reloads and plays with the network disabled', async ({ page, context }) => {
     await openAttract(page);
     const ready = await page.evaluate(async () => {

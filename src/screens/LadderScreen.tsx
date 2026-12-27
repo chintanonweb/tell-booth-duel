@@ -48,6 +48,8 @@ import {
 } from '../components/icons';
 import { cn, formatSecs, isTypingTarget } from '../lib/misc';
 import { sfx } from '../audio/sfx';
+import { useGamepads } from '../hooks/useGamepads';
+import type { GamepadSeat } from '../game/gamepad';
 
 export interface LadderScreenProps {
   store: BoothStore;
@@ -151,6 +153,18 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
     // No pick-specific feedback: the dock only shows the generic LOCKED state.
     setState((prev) => selectAction(prev, 0, action));
   }, []);
+
+  /* --------------------------- controller (pad 1) ------------------------- */
+  const padAction = useCallback(
+    (seat: GamepadSeat, action: Action) => {
+      if (seat === 0) choosePlayer(action);
+    },
+    [choosePlayer],
+  );
+  const gamepad = useGamepads({
+    enabled: mode === 'play' && state.phase === 'choose',
+    onAction: padAction,
+  });
 
   /* --------------------------- keyboard controls -------------------------- */
   useEffect(() => {
@@ -397,6 +411,7 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
       announcement={announcement}
       announcerTestId="ladder-announcer"
       screenTestId="paper-ladder"
+      gamepad={gamepad}
     />
   );
 }

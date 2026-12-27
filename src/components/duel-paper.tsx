@@ -2,6 +2,7 @@ import type { Action, BotId, MatchState } from '../game/types';
 import type { RevealPlan } from '../game/duel-presentation';
 import { fighterAt, verbParts } from '../game/duel-presentation';
 import { MOVE_VERBS } from '../game/rules';
+import { shortPadName } from '../game/gamepad';
 import { ActionIcon, BackIcon, BotIcon, CheckIcon, LockIcon } from './icons';
 import { Fighter } from './duel-fighters';
 import { cn } from '../lib/misc';
@@ -431,11 +432,29 @@ export function SoloPad({
   );
 }
 
+export interface PadConnection {
+  p1: boolean;
+  p2: boolean;
+  p1Id?: string | null;
+  p2Id?: string | null;
+}
+
 /**
- * Compact controller legend for the choose dock: three face buttons with their move names.
- * Static layout only — it never reacts to a pick. Also drawn larger as PadFace on Mode/Intro.
+ * Compact controller legend for the choose dock: live seat dots (P1 / P2) plus the three face
+ * buttons with their move names. Static layout only — it never reacts to a pick; the dots only
+ * report whether a controller is connected, so a disconnect mid-match is visible.
  */
-export function PadLegend({ variant = 'duel', className }: { variant?: 'duel' | 'solo'; className?: string }) {
+export function PadLegend({
+  variant = 'duel',
+  className,
+  gamepad,
+}: {
+  variant?: 'duel' | 'solo';
+  className?: string;
+  gamepad?: PadConnection | null;
+}) {
+  const p1On = Boolean(gamepad?.p1);
+  const p2On = Boolean(gamepad?.p2);
   return (
     <div
       className={cn('pd-padlegend', className)}
@@ -443,7 +462,38 @@ export function PadLegend({ variant = 'duel', className }: { variant?: 'duel' | 
       role="img"
       aria-label="Controller layout: A bottom button is STRIKE, B right button is CHARGE, X left button is GUARD. Pick in secret; the screen only shows LOCKED."
     >
-      <span className="pd-padlegend__where">{variant === 'duel' ? 'P1 PAD 1 · P2 PAD 2' : 'PAD 1'}</span>
+      {variant === 'duel' ? (
+        <>
+          <span
+            className={cn('pd-padlegend__seat', p1On ? 'is-on' : 'is-off')}
+            data-testid="pad-status-p1"
+            data-connected={p1On ? 'true' : 'false'}
+            title={p1On && gamepad?.p1Id ? shortPadName(gamepad.p1Id) : 'P1 controller offline — connect a pad or use the keys'}
+          >
+            <i aria-hidden="true" />P1
+          </span>
+          <span
+            className={cn('pd-padlegend__seat', p2On ? 'is-on' : 'is-off')}
+            data-testid="pad-status-p2"
+            data-connected={p2On ? 'true' : 'false'}
+            title={p2On && gamepad?.p2Id ? shortPadName(gamepad.p2Id) : 'P2 controller offline — connect a pad or use the keys'}
+          >
+            <i aria-hidden="true" />P2
+          </span>
+        </>
+      ) : (
+        <span
+          className={cn('pd-padlegend__seat', p1On ? 'is-on' : 'is-off')}
+          data-testid="pad-status-p1"
+          data-connected={p1On ? 'true' : 'false'}
+          title={p1On && gamepad?.p1Id ? shortPadName(gamepad.p1Id) : 'Controller offline — connect a pad or use the keys'}
+        >
+          <i aria-hidden="true" />PAD
+        </span>
+      )}
+      <span className="pd-padlegend__sep" aria-hidden="true">
+        ·
+      </span>
       <span className="pd-padlegend__item">
         <b className="pd-padlegend__btn pd-padlegend__btn--a">A</b> STRIKE
       </span>
@@ -471,6 +521,8 @@ export interface DuelBandProps {
   soloHints?: Record<Action, string>;
   /** Hide the controller legend (e.g. when gamepads are not the focus). */
   showPadLegend?: boolean;
+  /** Live connection state for the two controller seats. */
+  gamepad?: PadConnection | null;
 }
 
 /** Shared "LOCKED IN" panel shown on the lock beat and kept until impact lands. */
@@ -501,6 +553,7 @@ export function DuelBand({
   variant = 'duel',
   soloHints = { STRIKE: 'A J 1', CHARGE: 'S K 2', GUARD: 'D L 3' },
   showPadLegend = true,
+  gamepad = null,
 }: DuelBandProps) {
   if (phase === 'reveal' && plan.active && plan.impact) {
     return (
@@ -523,7 +576,7 @@ export function DuelBand({
   ) : (
     <div className="pd-band__guide">
       <VerbCycle />
-      {showPadLegend ? <PadLegend variant={variant} /> : null}
+      {showPadLegend ? <PadLegend variant={variant} gamepad={gamepad} /> : null}
     </div>
   );
 
