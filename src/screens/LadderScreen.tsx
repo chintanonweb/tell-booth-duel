@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createMatch, selectAction, stepMatch, timeLeftMs } from '../game/engine';
+import { createMatch, selectAction, stepMatch } from '../game/engine';
 import { keyToAction } from '../game/rules';
 import type { Action, BotId, MatchState } from '../game/types';
 import {
@@ -7,6 +7,7 @@ import {
   LADDER_STAGES,
   createLadderStageConfig,
   summarizeLadderRun,
+  type LadderStageDef,
   type StageResult,
 } from '../game/ladder';
 import {
@@ -22,10 +23,21 @@ import { buildLiveMatch, LIVE_HEARTBEAT_MS, type LiveBus } from '../live/bus';
 import type { BoothStore } from '../store/idb';
 import { recordLadder } from '../store/booth';
 import { sanitizeName, type Settings } from '../store/types';
-import { ActionPad, Arena, PlayerPanel, type PanelStatus } from '../components/game-ui';
+import { FightStage } from '../components/fight-stage';
+import {
+  PadFace,
+  PaperBadge,
+  PaperBrand,
+  PaperButton,
+  PaperCard,
+  PaperFighterArt,
+  PaperKey,
+  PaperSkyPage,
+  PaperVerbsRow,
+} from '../components/paper-ui';
+import type { PlaqueStatus } from '../components/duel-paper';
 import {
   ActionIcon,
-  BackIcon,
   BotIcon,
   CheckIcon,
   CrownIcon,
@@ -34,7 +46,7 @@ import {
   SparkleIcon,
   TrophyIcon,
 } from '../components/icons';
-import { cn, formatClock, formatSecs, isTypingTarget } from '../lib/misc';
+import { cn, formatSecs, isTypingTarget } from '../lib/misc';
 import { sfx } from '../audio/sfx';
 
 export interface LadderScreenProps {
@@ -136,7 +148,7 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
     if (modeRef.current !== 'play' || cur.phase !== 'choose') return;
     if (cur.choices[0] === action) return;
     sfx.unlock();
-    sfx.play('tick');
+    // No pick-specific feedback: the dock only shows the generic LOCKED state.
     setState((prev) => selectAction(prev, 0, action));
   }, []);
 
@@ -181,7 +193,7 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
         prev.round === roundId && prev.phase === 'choose' ? selectAction(prev, 1, action) : prev,
       );
     }, delay);
-  }, [mode, state.phase, state.round, stageIndex]);
+  }, [mode, state.phase, state.round, state.chooseLeftMs, stageIndex]);
 
   /* ------------------------- bot observes each result --------------------- */
   useEffect(() => {
@@ -298,17 +310,46 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
 
   const def = LADDER_STAGES[stageIndex] ?? LADDER_STAGES[0]!;
   const nextDef = LADDER_STAGES[stageIndex + 1];
-  const remaining = timeLeftMs(state);
-  const lowTime = !state.sudden && remaining <= 7_000;
   const phaseLabel =
-    mode === 'intro' ? 'STAGE ' + (stageIndex + 1) : mode === 'stageClear' ? 'CLEARED' : state.phase === 'locked' ? 'LOCKED' : state.phase === 'reveal' ? 'REVEAL' : state.phase === 'ended' ? 'STAGE OVER' : state.sudden ? 'SUDDEN DEATH' : 'CHOOSE';
+    mode === 'intro'
+      ? `STAGE ${stageIndex + 1}`
+      : mode === 'stageClear'
+        ? 'CLEARED'
+        : state.phase === 'locked'
+          ? 'LOCKED'
+          : state.phase === 'reveal'
+            ? 'REVEAL'
+            : state.phase === 'ended'
+              ? 'STAGE OVER'
+              : state.sudden
+                ? 'SUDDEN DEATH'
+                : 'CHOOSE';
 
-  const p1Status: PanelStatus =
-    mode !== 'play' ? 'waiting' : state.phase === 'choose' ? (state.choices[0] !== null ? 'locked' : 'choose') : state.phase === 'locked' ? 'locked' : state.phase === 'reveal' ? 'reveal' : 'waiting';
-  const p2Status: PanelStatus =
-    mode !== 'play' ? 'waiting' : state.phase === 'choose' ? (state.choices[1] !== null ? 'locked' : 'thinking') : state.phase === 'locked' ? 'locked' : state.phase === 'reveal' ? 'reveal' : 'waiting';
+  const p1Status: PlaqueStatus =
+    mode !== 'play'
+      ? 'waiting'
+      : state.phase === 'choose'
+        ? state.choices[0] !== null
+          ? 'locked'
+          : 'choose'
+        : state.phase === 'locked'
+          ? 'locked'
+          : state.phase === 'reveal'
+            ? 'reveal'
+            : 'waiting';
+  const p2Status: PlaqueStatus =
+    mode !== 'play'
+      ? 'waiting'
+      : state.phase === 'choose'
+        ? state.choices[1] !== null
+          ? 'locked'
+          : 'thinking'
+        : state.phase === 'locked'
+          ? 'locked'
+          : state.phase === 'reveal'
+            ? 'reveal'
+            : 'waiting';
 
-  const lastActions = (player: 0 | 1): Array<Action | null> => state.history.slice(-3).map((r) => (player === 0 ? r.p1 : r.p2));
   const botName = def.name.toUpperCase();
 
   let announcement = '';
@@ -328,111 +369,96 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
   }
 
   return (
-    <div className="game-shell select-none">
-      <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[1300px] flex-1 flex-col px-3 py-3 sm:px-5 sm:py-4 lg:px-8">
-        <header className="grid grid-cols-3 items-center gap-2">
-          <div className="flex items-center justify-between gap-2 justify-self-start">
-            <button type="button" className="icon-btn !h-10 !w-10" onClick={onMenu} aria-label="Leave the ladder and return to mode select" data-testid="ladder-exit">
-              <BackIcon className="h-5 w-5" />
-            </button>
-            <span className="hidden text-sm font-bold tracking-wide sm:inline">
-              TELL <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-gold">LADDER</span>
-            </span>
-          </div>
-          <div className="flex items-center justify-center gap-2 justify-self-center" data-testid="ladder-clock">
-            <span className={cn('badge', (state.sudden || mode === 'stageClear') && 'badge-gold')} data-testid="phase-pill">
-              {phaseLabel}
-            </span>
-            <span
-              className={cn('font-mono text-2xl font-bold tabular sm:text-3xl', lowTime && mode === 'play' ? 'anim-pulse-soft text-rose' : 'text-white')}
-              data-testid="timer"
-            >
-              {mode === 'play' && state.sudden ? 'SD' : formatClock(remaining)}
-            </span>
-          </div>
-          <div className="justify-self-end text-right">
-            <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-fog uppercase sm:text-xs">
-              Stage {stageIndex + 1}/{LADDER_LENGTH}
-            </p>
-            <p className="hidden text-[11px] text-fog sm:block">First to {def.target}</p>
-          </div>
-        </header>
+    <FightStage
+      state={state}
+      sides={[
+        { seat: 'YOU', name: 'NIMBUS' },
+        { seat: botName, name: 'EMBER', bot: def.bot },
+      ]}
+      statuses={[p1Status, p2Status]}
+      onPick={(_, action) => choosePlayer(action)}
+      active={mode === 'play'}
+      variant="solo"
+      soloHints={SOLO_HINTS}
+      brandSub="LADDER"
+      exitLabel="Leave the ladder and return to mode select"
+      exitTestId="ladder-exit"
+      onMenu={onMenu}
+      phaseLabel={phaseLabel}
+      roundText={`STAGE ${stageIndex + 1}/${LADDER_LENGTH}`}
+      targetText={`FIRST TO ${def.target}`}
+      overlay={
+        mode === 'intro' ? (
+          <LadderIntroCard stageIndex={stageIndex} def={def} />
+        ) : mode === 'stageClear' ? (
+          <StageClearCard stageIndex={stageIndex} def={def} nextDef={nextDef} scores={state.scores} />
+        ) : null
+      }
+      announcement={announcement}
+      announcerTestId="ladder-announcer"
+      screenTestId="paper-ladder"
+    />
+  );
+}
 
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-4">
-          <PlayerPanel
-            side="left"
-            label="YOU"
-            tagline="A S D · 1 2 3"
-            tone="p1"
-            score={state.scores[0]}
-            target={def.target}
-            armed={state.armed[0]}
-            status={p1Status}
-            lastActions={lastActions(0)}
-          />
-          <PlayerPanel
-            side="right"
-            label={botName}
-            tagline={def.blurb}
-            tone="p2"
-            score={state.scores[1]}
-            target={def.target}
-            armed={state.armed[1]}
-            status={p2Status}
-            lastActions={lastActions(1)}
-            bot={def.bot}
-          />
-        </div>
+/* -------------------------------------------------------------------------- */
+/*                            Stage intro / clear cards                       */
+/* -------------------------------------------------------------------------- */
 
-        <div className="relative mt-1 flex flex-1 flex-col justify-center sm:mt-2">
-          {mode === 'intro' ? (
-            <div className="anim-fade-up flex flex-1 flex-col items-center justify-center px-3 py-6 text-center" data-testid="ladder-intro">
-              <p className="kicker">Stage {stageIndex + 1} of {LADDER_LENGTH} · first to {def.target}</p>
-              <div className={cn('mt-3 flex h-20 w-20 items-center justify-center rounded-3xl border sm:h-24 sm:w-24', def.bot === 'HOUSE' ? 'border-gold/40 bg-gold/10 text-gold' : def.bot === 'ANALYST' ? 'border-guard/40 bg-guard/10 text-guard' : 'border-charge/40 bg-charge/10 text-charge')}>
-                <BotIcon bot={def.bot} className="h-11 w-11 sm:h-12 sm:w-12" />
-              </div>
-              <h2 className="mt-3 text-[clamp(2.4rem,7vw,5rem)] leading-none font-bold tracking-tight">{def.name.toUpperCase()}</h2>
-              <p className="mt-3 max-w-lg text-base text-slate-300 sm:text-lg">{def.blurb}</p>
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-                <StagePips current={stageIndex} />
-              </div>
-              <p className="anim-pulse-soft mt-5 font-mono text-xs font-bold tracking-[0.22em] text-fog uppercase">Get ready…</p>
-            </div>
-          ) : mode === 'stageClear' ? (
-            <div className="anim-pop flex flex-1 flex-col items-center justify-center px-3 py-6 text-center" data-testid="stage-clear">
-              <span className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-mint/50 bg-mint/10 text-mint">
-                <CheckIcon className="h-10 w-10" />
-              </span>
-              <p className="kicker mt-4 !text-mint">Stage {stageIndex + 1} cleared · {state.scores[0]}–{state.scores[1]}</p>
-              <h2 className="mt-1 text-[clamp(2rem,5vw,3.6rem)] leading-none font-bold tracking-tight">{def.name.toUpperCase()} READ.</h2>
-              {nextDef ? (
-                <p className="mt-3 text-base text-slate-300 sm:text-lg">
-                  Next up: <strong className="text-white">{nextDef.name}</strong> — first to {nextDef.target}. {nextDef.blurb}
-                </p>
-              ) : null}
-              <div className="mt-5">
-                <StagePips current={stageIndex + 1} />
-              </div>
-            </div>
-          ) : (
-            <Arena state={state} p1Label="YOU" p2Label={botName} />
-          )}
-        </div>
-
-        <div className="mx-auto mt-2 w-full max-w-3xl">
-          <ActionPad
-            ownerLabel="You"
-            tone="p1"
-            hints={SOLO_HINTS}
-            onPick={choosePlayer}
-            disabled={mode !== 'play' || state.phase !== 'choose'}
-            prefix="solo"
-          />
-        </div>
-
-        <p className="sr-only" aria-live="assertive" data-testid="ladder-announcer">
-          {announcement}
+function LadderIntroCard({ stageIndex, def }: { stageIndex: number; def: LadderStageDef }) {
+  return (
+    <div className="pd-laddercard pd-laddercard--intro anim-fade-up" data-testid="ladder-intro">
+      <p className="pd-laddercard__kicker">
+        STAGE {stageIndex + 1} OF {LADDER_LENGTH} · FIRST TO {def.target}
+      </p>
+      <span className={cn('pd-laddercard__bot', `pd-laddercard__bot--${def.bot.toLowerCase()}`)} aria-hidden="true">
+        <BotIcon bot={def.bot} className="h-11 w-11" />
+      </span>
+      <h2 className="pd-laddercard__title">{def.name.toUpperCase()}</h2>
+      <p className="pd-laddercard__blurb">{def.blurb}</p>
+      <div className="pd-laddercard__pips">
+        <StagePips current={stageIndex} />
+      </div>
+      <div className="pd-laddercard__controls">
+        <PadFace className="pd-laddercard__pad" />
+        <p className="pd-laddercard__keys">
+          <b>Keys</b> <PaperKey>A</PaperKey>/<PaperKey>J</PaperKey>/<PaperKey>1</PaperKey> STRIKE ·{' '}
+          <PaperKey>S</PaperKey>/<PaperKey>K</PaperKey>/<PaperKey>2</PaperKey> CHARGE · <PaperKey>D</PaperKey>/
+          <PaperKey>L</PaperKey>/<PaperKey>3</PaperKey> GUARD
         </p>
+      </div>
+      <p className="pd-laddercard__ready">Get ready…</p>
+    </div>
+  );
+}
+
+function StageClearCard({
+  stageIndex,
+  def,
+  nextDef,
+  scores,
+}: {
+  stageIndex: number;
+  def: LadderStageDef;
+  nextDef: LadderStageDef | undefined;
+  scores: readonly [number, number];
+}) {
+  return (
+    <div className="pd-laddercard pd-laddercard--clear anim-pop" data-testid="stage-clear">
+      <span className="pd-laddercard__check" aria-hidden="true">
+        <CheckIcon className="h-10 w-10" />
+      </span>
+      <p className="pd-laddercard__kicker">
+        STAGE {stageIndex + 1} CLEARED · YOU {scores[0]} — {scores[1]} {def.name.toUpperCase()}
+      </p>
+      <h2 className="pd-laddercard__title">{def.name.toUpperCase()} READ.</h2>
+      {nextDef ? (
+        <p className="pd-laddercard__blurb">
+          Next up: <strong>{nextDef.name}</strong> — first to {nextDef.target}. {nextDef.blurb}
+        </p>
+      ) : null}
+      <div className="pd-laddercard__pips">
+        <StagePips current={stageIndex + 1} />
       </div>
     </div>
   );
@@ -440,20 +466,16 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
 
 function StagePips({ current }: { current: number }) {
   return (
-    <div className="flex items-center gap-2" aria-label={`${Math.min(current, LADDER_LENGTH)} of ${LADDER_LENGTH} stages cleared`}>
+    <div
+      className="pd-ladderpips"
+      aria-label={`${Math.min(current, LADDER_LENGTH)} of ${LADDER_LENGTH} stages cleared`}
+    >
       {LADDER_STAGES.map((stage, i) => (
         <span
           key={stage.bot}
-          className={cn(
-            'flex h-9 items-center gap-1.5 rounded-full border px-3 font-mono text-[10px] font-bold tracking-[0.12em] uppercase',
-            i < current
-              ? 'border-mint/50 bg-mint/10 text-mint'
-              : i === current
-                ? 'border-p1/50 bg-p1/10 text-p1'
-                : 'border-white/10 bg-white/[0.03] text-fog/60',
-          )}
+          className={cn('pd-ladderpip', i < current && 'is-done', i === current && 'is-current')}
         >
-          {i < current ? <CheckIcon className="h-3.5 w-3.5" /> : <BotIcon bot={stage.bot} className="h-3.5 w-3.5" />}
+          {i < current ? <CheckIcon className="h-4 w-4" /> : <BotIcon bot={stage.bot} className="h-4 w-4" />}
           {stage.name}
         </span>
       ))}
@@ -594,156 +616,181 @@ function LadderSummary({
   const strongTells = report.candidates.slice(0, 2);
 
   return (
-    <div className="game-shell">
+    <PaperSkyPage className="ps-summary-page">
       <div
-        className="relative z-10 mx-auto flex min-h-dvh w-full max-w-4xl flex-col justify-center px-4 py-6 sm:px-6"
+        className="ps-summary"
         onPointerDown={armIdle}
         onKeyDown={armIdle}
         data-testid="ladder-summary"
         data-cleared={cleared}
       >
-        <div className="panel anim-fade-up rounded-[2rem] p-5 sm:p-8">
-          <div className="text-center">
-            <p className="kicker">The Ladder · {rounds} rounds · {formatSecs(totalMs)}</p>
-            <h1 className={cn('mt-2 text-[clamp(2rem,6vw,4rem)] leading-none font-bold tracking-tight', wonRun ? 'text-gold' : 'text-white')} data-testid="ladder-title">
+        <header className="ps-summary__top">
+          <div className="ps-summary__brandrow">
+            <PaperBrand sub="THE LADDER · REPORT" />
+            <PaperBadge tone="paper">
+              {rounds} {rounds === 1 ? 'ROUND' : 'ROUNDS'} · {formatSecs(totalMs)}
+            </PaperBadge>
+          </div>
+          <div className="ps-summary__art" aria-hidden="true">
+            <PaperFighterArt side="p1" pose={wonRun ? 'win' : 'idle'} />
+            <PaperFighterArt side="p2" pose={wonRun ? 'hit' : 'idle'} />
+          </div>
+        </header>
+
+        <main className="ps-summary__main">
+          <PaperCard className={cn('ps-summary__hero', wonRun && 'ps-summary__hero--win')}>
+            <p className="ps-kicker">The Ladder · {rounds} rounds · {formatSecs(totalMs)}</p>
+            <h1 className={cn('ps-summary__title', wonRun ? 'is-win' : cleared === 0 ? 'is-loss' : 'is-partial')} data-testid="ladder-title">
               {title}
             </h1>
-            <p className="mx-auto mt-2 max-w-xl text-sm text-slate-300 sm:text-base">{subtitle}</p>
-          </div>
-
-          <div className="mt-5 grid gap-2 sm:grid-cols-3">
-            {LADDER_STAGES.map((stage, i) => {
-              const result = results.find((r) => r.stageIndex === i);
-              const stateLabel = !result ? 'NOT REACHED' : result.won ? 'CLEARED' : 'STOPPED HERE';
-              return (
-                <div
-                  key={stage.bot}
-                  className={cn(
-                    'glass-line rounded-2xl px-3 py-2.5',
-                    result?.won && 'border-mint/40 bg-mint/[0.06]',
-                    result && !result.won && 'border-rose/40 bg-rose/[0.06]',
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
-                      <BotIcon bot={stage.bot} className={cn('h-4 w-4', stage.bot === 'HOUSE' ? 'text-gold' : stage.bot === 'ANALYST' ? 'text-guard' : 'text-charge')} />
-                      {stage.name}
+            <p className="ps-summary__sub">{subtitle}</p>
+            <div className="ps-summary__stages">
+              {LADDER_STAGES.map((stage, i) => {
+                const result = results.find((r) => r.stageIndex === i);
+                const stateLabel = !result ? 'NOT REACHED' : result.won ? 'CLEARED' : 'STOPPED HERE';
+                return (
+                  <div
+                    key={stage.bot}
+                    className={cn('ps-stagecard', result?.won && 'is-won', result && !result.won && 'is-lost')}
+                    data-stage={stage.bot}
+                  >
+                    <span className="ps-stagecard__head">
+                      <BotIcon bot={stage.bot} className="h-4 w-4" />
+                      <b>{stage.name}</b>
+                      <em>{stateLabel}</em>
                     </span>
-                    <span className={cn('font-mono text-[10px] font-bold tracking-[0.12em]', result?.won ? 'text-mint' : result ? 'text-rose' : 'text-fog/60')}>{stateLabel}</span>
+                    <span className="ps-stagecard__line">
+                      {result ? `You ${result.scores[0]} — ${result.scores[1]} bot · ${formatSecs(result.durationMs)}` : `First to ${stage.target}`}
+                    </span>
                   </div>
-                  <p className="mt-1 font-mono text-xs text-fog">
-                    {result ? `You ${result.scores[0]} — ${result.scores[1]} bot · ${formatSecs(result.durationMs)}` : `First to ${stage.target}`}
+                );
+              })}
+            </div>
+          </PaperCard>
+
+          <div className="ps-summary__grid">
+            <PaperCard className="ps-summary__scout" data-testid="scout-report">
+              <div className="ps-summary__scouthead">
+                <h2 className="ps-summary__scouttitle">
+                  {facingHouse ? <HouseBotIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
+                  {facingHouse ? 'The House scouting report' : 'Your tells so far'}
+                </h2>
+                {facingHouse && report.calls.total > 0 ? (
+                  <PaperBadge tone="ink" testId="house-calls">
+                    Called your next move {report.calls.hit}/{report.calls.total} · {callPct}%
+                  </PaperBadge>
+                ) : null}
+              </div>
+              <p className="ps-summary__biggest" data-testid="biggest-tell">
+                {report.biggestTell
+                  ? report.biggestTell.text
+                  : facingHouse
+                    ? 'Too few rounds for a hard read — The House stayed in the dark.'
+                    : 'Too few rounds for a hard read. Keep mixing your moves.'}
+              </p>
+              <div className="ps-summary__tags">
+                {report.signature ? (
+                  <PaperBadge tone="paper">
+                    Signature: <ActionIcon action={report.signature.action} className="h-4 w-4" /> {report.signature.action}{' '}
+                    {report.signature.hit}/{report.signature.total}
+                  </PaperBadge>
+                ) : null}
+                <PaperBadge tone="paper">
+                  Repeated after a win: {report.repeat.hit}/{report.repeat.total}
+                </PaperBadge>
+                <PaperBadge tone="paper">
+                  Countered the bot&rsquo;s last move: {report.counterHabit.hit}/{report.counterHabit.total}
+                </PaperBadge>
+              </div>
+              {strongTells.length > 1 ? (
+                <ul className="ps-summary__list">
+                  {strongTells.slice(1).map((t) => (
+                    <li key={t.text}>{t.text}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {facingHouse ? (
+                <p className="ps-summary__note">
+                  The House predicts your next move from your last move, its last move, and whether you just won. It never sees
+                  your current pick. Mix your moves to keep it guessing.
+                </p>
+              ) : null}
+              <PaperVerbsRow className="ps-summary__verbs" />
+            </PaperCard>
+
+            <PaperCard className="ps-summary__formcard">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleSave('climb');
+                }}
+              >
+                <label className="pd-field">
+                  <span className="pd-field__label">
+                    {cleared >= 1 ? 'Ladder initials (optional)' : 'Initials (nothing to save unless a stage is cleared)'}
+                  </span>
+                  <input
+                    ref={nameRef}
+                    className="pd-input"
+                    value={name}
+                    onChange={(e) => setName(sanitizeName(e.target.value, 3))}
+                    placeholder="YOU"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    inputMode="text"
+                    aria-label="Ladder initials, up to three characters"
+                    data-testid="input-ladder-name"
+                    disabled={saving}
+                  />
+                </label>
+                <p className="ps-summary__hint">
+                  {cleared >= 1
+                    ? 'Your best run per day appears on the board: more stages cleared wins, then faster time.'
+                    : 'Clear at least one stage to enter the Ladder board.'}
+                </p>
+
+                {error ? (
+                  <p className="ps-summary__error" role="alert">
+                    {error}
                   </p>
+                ) : null}
+
+                <div className="ps-summary__actions">
+                  <PaperButton type="submit" variant="ink" size="lg" disabled={saving} data-testid="ladder-again">
+                    <TrophyIcon className="h-5 w-5" /> {saving ? 'SAVING…' : cleared >= 1 ? 'SAVE + CLIMB AGAIN' : 'CLIMB AGAIN'}{' '}
+                    <span className="ps-btn__key">↵</span>
+                  </PaperButton>
+                  <PaperButton
+                    variant="paper"
+                    size="lg"
+                    disabled={saving}
+                    onClick={() => void handleSave('menu')}
+                    data-testid="ladder-menu"
+                  >
+                    {cleared >= 1 ? 'SAVE + MENU' : 'MENU'} <span className="ps-btn__key">ESC</span>
+                  </PaperButton>
                 </div>
-              );
-            })}
-          </div>
+              </form>
 
-          <section className="mt-5 rounded-3xl border border-gold/30 bg-gold/[0.06] p-4 sm:p-5" aria-labelledby="scout-report-title" data-testid="scout-report">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="scout-report-title" className="inline-flex items-center gap-2 font-mono text-xs font-bold tracking-[0.18em] text-gold uppercase">
-                {facingHouse ? <HouseBotIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
-                {facingHouse ? 'The House scouting report' : 'Your tells so far'}
-              </h2>
-              {facingHouse && report.calls.total > 0 ? (
-                <span className="badge badge-gold" data-testid="house-calls">
-                  Called your next move {report.calls.hit}/{report.calls.total} · {callPct}%
+              <div className="ps-summary__meta">
+                <span>
+                  <SparkleIcon className="h-4 w-4" /> Beat Rookie, Analyst and The House to clear the run
                 </span>
-              ) : null}
-            </div>
-            <p className="mt-3 text-xl leading-snug font-semibold text-white sm:text-2xl" data-testid="biggest-tell">
-              {report.biggestTell ? report.biggestTell.text : facingHouse ? 'Too few rounds for a hard read — The House stayed in the dark.' : 'Too few rounds for a hard read. Keep mixing your moves.'}
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-300">
-              {report.signature ? (
-                <span className="badge !normal-case">
-                  Signature: <ActionIcon action={report.signature.action} className="h-3.5 w-3.5" /> {report.signature.action} {report.signature.hit}/{report.signature.total}
+                <span>
+                  <CrownIcon className="h-4 w-4" /> The Crown is only on the line in Duel
                 </span>
-              ) : null}
-              <span className="badge !normal-case">
-                Repeated after a win: {report.repeat.hit}/{report.repeat.total}
-              </span>
-              <span className="badge !normal-case">
-                Countered the bot&rsquo;s last move: {report.counterHabit.hit}/{report.counterHabit.total}
-              </span>
-            </div>
-            {strongTells.length > 1 ? (
-              <ul className="mt-3 space-y-1.5 text-sm text-slate-300">
-                {strongTells.slice(1).map((t) => (
-                  <li key={t.text} className="flex gap-2">
-                    <span className="text-gold">•</span>
-                    <span>{t.text}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {facingHouse ? (
-              <p className="mt-3 text-xs text-fog">
-                The House predicts your next move from your last move, its last move, and whether you just won. It never sees your current pick. Mix your moves to keep it guessing.
-              </p>
-            ) : null}
-          </section>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleSave('climb');
-            }}
-            className="mt-5"
-          >
-            <label className="block">
-              <span className="mb-1.5 block font-mono text-[11px] font-bold tracking-[0.16em] text-gold uppercase">
-                {cleared >= 1 ? 'Ladder initials (optional)' : 'Initials (nothing to save unless a stage is cleared)'}
-              </span>
-              <input
-                ref={nameRef}
-                className="field !text-2xl !font-bold"
-                value={name}
-                onChange={(e) => setName(sanitizeName(e.target.value, 3))}
-                placeholder="YOU"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                inputMode="text"
-                aria-label="Ladder initials, up to three characters"
-                data-testid="input-ladder-name"
-                disabled={saving}
-              />
-            </label>
-            <p className="mt-2 text-xs text-fog">
-              {cleared >= 1 ? 'Your best run per day appears on the board: more stages cleared wins, then faster time.' : 'Clear at least one stage to enter the Ladder board.'}
-            </p>
-
-            {error ? (
-              <p className="mt-3 rounded-xl border border-rose/40 bg-rose/10 px-3 py-2 text-center text-sm text-rose" role="alert">
-                {error}
-              </p>
-            ) : null}
-
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-              <button type="submit" className="btn btn-gold !min-h-14 flex-1 !rounded-2xl !text-base" disabled={saving} data-testid="ladder-again">
-                <TrophyIcon className="h-5 w-5" /> {saving ? 'SAVING…' : cleared >= 1 ? 'SAVE + CLIMB AGAIN' : 'CLIMB AGAIN'} <span className="font-mono text-xs opacity-70">↵</span>
-              </button>
-              <button type="button" className="btn btn-ghost !min-h-14 !rounded-2xl sm:!px-6" disabled={saving} onClick={() => void handleSave('menu')} data-testid="ladder-menu">
-                {cleared >= 1 ? 'SAVE + MENU' : 'MENU'} <span className="font-mono text-xs opacity-70">ESC</span>
-              </button>
-            </div>
-          </form>
-
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-fog">
-            <span className="inline-flex items-center gap-1.5">
-              <SparkleIcon className="h-4 w-4 text-gold" /> Beat Rookie, Analyst and The House to clear the run
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CrownIcon className="h-4 w-4 text-p1" /> The Crown is only on the line in Duel
-            </span>
+              </div>
+            </PaperCard>
           </div>
-        </div>
-        <p className="mt-3 text-center text-xs text-fog/70">
-          {settings.boothAutoReset ? 'Left idle, this report saves itself and returns to the attract screen after 15 seconds.' : 'Booth auto-reset is off in Ops.'}
+        </main>
+        <p className="ps-summary__idlenote">
+          {settings.boothAutoReset
+            ? 'Left idle, this report saves itself and returns to the attract screen after 15 seconds.'
+            : 'Booth auto-reset is off in Ops.'}
         </p>
       </div>
-    </div>
+    </PaperSkyPage>
   );
 }

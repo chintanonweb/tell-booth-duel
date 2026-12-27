@@ -1,10 +1,19 @@
 import { useEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
 import type { Crown, Settings } from '../store/types';
 import { LADDER_STAGES } from '../game/ladder';
-import { ActionIcon, ArrowRightIcon, BackIcon, BotIcon, CrownIcon, SparkleIcon, UsersIcon } from '../components/icons';
-import { RulesStrip } from '../components/rules';
-import { cn } from '../lib/misc';
+import { ArrowRightIcon, BackIcon, BotIcon, CrownIcon } from '../components/icons';
+import {
+  PadFace,
+  PaperBadge,
+  PaperBrand,
+  PaperButton,
+  PaperCard,
+  PaperFighterArt,
+  PaperIconButton,
+  PaperKey,
+  PaperSkyPage,
+  PaperVerbsRow,
+} from '../components/paper-ui';
 
 export interface ModeScreenProps {
   crown: Crown | null;
@@ -38,149 +47,180 @@ export function ModeScreen({ crown, settings, onDuel, onLadder, onBack, onOpenRu
   }, [onBack, settings.boothAutoReset]);
 
   return (
-    <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 py-4 sm:px-6 lg:px-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button type="button" className="icon-btn" onClick={onBack} aria-label="Back to attract screen" data-testid="mode-back">
+    <PaperSkyPage className="ps-mode">
+      <header className="ps-mode__top">
+        <div className="ps-mode__left">
+          <PaperIconButton label="Back to attract screen" testId="mode-back" onClick={onBack}>
             <BackIcon className="h-5 w-5" />
-          </button>
-          <div>
-            <p className="text-2xl leading-none font-bold tracking-tight">TELL</p>
-            <p className="kicker !text-[10px]">Pick your match</p>
-          </div>
+          </PaperIconButton>
+          <PaperBrand sub="PICK YOUR MATCH" />
         </div>
-        <div className="flex items-center gap-2">
-          {crown ? (
-            <span className="badge badge-gold !normal-case" title="Current King-of-the-Hill champion">
-              <CrownIcon className="h-4 w-4" /> {crown.name} · reign ×{crown.reign}
-            </span>
-          ) : (
-            <span className="badge">
-              <CrownIcon className="h-4 w-4" /> Crown vacant
-            </span>
-          )}
-          <button type="button" className="btn btn-ghost !min-h-10 !rounded-xl !px-3.5 !py-2 text-sm" onClick={onOpenRules}>
+        <div className="ps-mode__right">
+          <PaperBadge
+            tone="paper"
+            className="ps-crownbadge"
+            title={crown ? 'Current King-of-the-Hill champion' : undefined}
+          >
+            <CrownIcon className="h-4 w-4" />{' '}
+            {crown ? (
+              <>
+                {crown.name} · reign ×{crown.reign}
+              </>
+            ) : (
+              'Crown vacant'
+            )}
+          </PaperBadge>
+          <PaperButton variant="paper" size="sm" onClick={onOpenRules}>
             How to play
-          </button>
+          </PaperButton>
         </div>
       </header>
 
-      <main className="flex flex-1 flex-col justify-center py-6">
-        <h1 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">Two ways to play</h1>
-        <p className="mx-auto mt-2 max-w-2xl text-center text-fog">
-          Pick in secret. Win the reveal. Repeat your winning move and it&rsquo;s worth <strong className="text-gold">double</strong> &mdash; unless they read you.
-        </p>
+      <main className="ps-mode__main">
+        <div className="ps-mode__head">
+          <p className="ps-kicker">Pick your match</p>
+          <h1>Two ways to play</h1>
+          <p className="ps-mode__lede">
+            Pick in secret. Win the reveal. Repeat your winning move and it&rsquo;s worth{' '}
+            <strong>double</strong> &mdash; unless they read you.
+          </p>
+        </div>
 
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
-          <button type="button" className="mode-card mode-card-duel" onClick={onDuel} data-testid="mode-duel">
-            <div className="flex items-start justify-between gap-3">
+        <div className="ps-mode__grid">
+          <button type="button" className="ps-modecard ps-modecard--duel" onClick={onDuel} data-testid="mode-duel">
+            <div className="ps-modecard__head">
               <div>
-                <p className="kicker !text-p1">2 players · one keyboard</p>
-                <h2 className="mt-1 text-4xl font-bold tracking-tight sm:text-5xl">DUEL</h2>
+                <p className="ps-kicker">2 players · one keyboard or two controllers</p>
+                <h2>DUEL</h2>
               </div>
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-p1/30 bg-p1/10 text-p1">
-                <UsersIcon className="h-8 w-8" />
-              </span>
+              <div className="ps-modecard__art ps-modecard__art--duel" aria-hidden="true">
+                <PaperFighterArt side="p1" pose="idle" />
+                <PaperFighterArt side="p2" pose="idle" />
+              </div>
             </div>
-            <p className="max-w-md text-base text-slate-200">
+
+            <p className="ps-modecard__text">
               Face a friend on one screen. First to 5 takes the round &mdash; and the Crown is on the line.
             </p>
 
-            <div className="mt-auto grid gap-2 sm:grid-cols-2">
-              <div className="glass-line rounded-2xl px-3 py-2.5">
-                <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-p1 uppercase">Player 1</p>
-                <div className="mt-1 flex items-center gap-2 text-xs text-slate-200">
-                  <Key> A </Key> Strike <Key> S </Key> Charge <Key> D </Key> Guard
+            <div className="ps-modecard__controls">
+              <div className="ps-ctl">
+                <p className="ps-ctl__who">P1 · NIMBUS</p>
+                <div className="ps-ctl__keys">
+                  <span className="ps-ctl__row">
+                    <PaperKey>A</PaperKey> STRIKE
+                  </span>
+                  <span className="ps-ctl__row">
+                    <PaperKey>S</PaperKey> CHARGE
+                  </span>
+                  <span className="ps-ctl__row">
+                    <PaperKey>D</PaperKey> GUARD
+                  </span>
                 </div>
               </div>
-              <div className="glass-line rounded-2xl px-3 py-2.5">
-                <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-p2 uppercase">Player 2</p>
-                <div className="mt-1 flex items-center gap-2 text-xs text-slate-200">
-                  <Key> J </Key> Strike <Key> K </Key> Charge <Key> L </Key> Guard
+              <div className="ps-ctl">
+                <p className="ps-ctl__who">P2 · EMBER</p>
+                <div className="ps-ctl__keys">
+                  <span className="ps-ctl__row">
+                    <PaperKey>J</PaperKey> STRIKE
+                  </span>
+                  <span className="ps-ctl__row">
+                    <PaperKey>K</PaperKey> CHARGE
+                  </span>
+                  <span className="ps-ctl__row">
+                    <PaperKey>L</PaperKey> GUARD
+                  </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-2 font-mono text-xs font-bold tracking-[0.16em] text-p1 uppercase">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-p1/40 bg-p1/10">1</span>
-                Start duel
-              </span>
-              <ArrowRightIcon className="h-5 w-5 text-p1" />
+            <div className="ps-padrow">
+              <PadFace className="ps-modecard__pad" />
+              <p className="ps-padrow__text">
+                <b>Controllers:</b> P1 on pad 1, P2 on pad 2. Pick in secret &mdash; the screen only shows LOCKED.
+              </p>
             </div>
+
+            <span className="ps-modecard__cta">
+              <span className="ps-modecard__num">1</span>
+              START DUEL
+              <ArrowRightIcon className="h-5 w-5" />
+            </span>
           </button>
 
-          <button type="button" className="mode-card mode-card-ladder" onClick={onLadder} data-testid="mode-ladder">
-            <div className="flex items-start justify-between gap-3">
+          <button type="button" className="ps-modecard ps-modecard--ladder" onClick={onLadder} data-testid="mode-ladder">
+            <div className="ps-modecard__head">
               <div>
-                <p className="kicker !text-gold">Solo · beat the scouts</p>
-                <h2 className="mt-1 text-4xl font-bold tracking-tight sm:text-5xl">THE LADDER</h2>
+                <p className="ps-kicker">Solo · beat the three scouts</p>
+                <h2>THE LADDER</h2>
               </div>
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-gold/30 bg-gold/10 text-gold">
-                <BotIcon bot="HOUSE" className="h-8 w-8" />
-              </span>
+              <div className="ps-modecard__art ps-modecard__art--ladder" aria-hidden="true">
+                <PaperFighterArt side="p1" pose="idle" />
+                <PaperBadge>3 SCOUTS</PaperBadge>
+              </div>
             </div>
-            <p className="max-w-md text-base text-slate-200">
-              Three bots. Each one reads you differently. The House studies your patterns, plays the counter, and reports the strongest tell the data supports.
+
+            <p className="ps-modecard__text">
+              Three bots. Each one reads you differently. The House studies your patterns, plays the counter, and
+              reports the strongest tell the data supports.
             </p>
 
-            <div className="mt-auto space-y-2">
-              {LADDER_STAGES.map((stage, i) => (
-                <div key={stage.bot} className="glass-line flex items-center gap-2.5 rounded-2xl px-3 py-2">
-                  <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/5', i === 2 ? 'text-gold' : i === 1 ? 'text-guard' : 'text-charge')}>
+            <div className="ps-modecard__stages">
+              {LADDER_STAGES.map((stage) => (
+                <div key={stage.bot} className="ps-stage-row" data-stage={stage.bot}>
+                  <span className="ps-stage-row__icon">
                     <BotIcon bot={stage.bot} className="h-4 w-4" />
                   </span>
-                  <span className="w-24 shrink-0 text-sm font-semibold">{stage.name}</span>
-                  <span className="truncate text-xs text-fog">{stage.blurb}</span>
-                  <span className="ml-auto shrink-0 font-mono text-[10px] font-bold tracking-widest text-fog">TO {stage.target}</span>
+                  <span className="ps-stage-row__name">{stage.name}</span>
+                  <span className="ps-stage-row__blurb">{stage.blurb}</span>
+                  <span className="ps-stage-row__target">TO {stage.target}</span>
                 </div>
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
-              <span className="inline-flex items-center gap-1.5">
-                <ActionIcon action="STRIKE" className="h-4 w-4 text-strike" /> <Key>A</Key>/<Key>J</Key>/<Key>1</Key>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <ActionIcon action="CHARGE" className="h-4 w-4 text-charge" /> <Key>S</Key>/<Key>K</Key>/<Key>2</Key>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <ActionIcon action="GUARD" className="h-4 w-4 text-guard" /> <Key>D</Key>/<Key>L</Key>/<Key>3</Key>
-              </span>
+            <div className="ps-modecard__controls ps-modecard__controls--solo">
+              <div className="ps-ctl">
+                <p className="ps-ctl__who">YOU · NIMBUS</p>
+                <div className="ps-ctl__keys">
+                  <span className="ps-ctl__row">
+                    <PaperKey>A</PaperKey>/<PaperKey>J</PaperKey>/<PaperKey>1</PaperKey> STRIKE
+                  </span>
+                  <span className="ps-ctl__row">
+                    <PaperKey>S</PaperKey>/<PaperKey>K</PaperKey>/<PaperKey>2</PaperKey> CHARGE
+                  </span>
+                  <span className="ps-ctl__row">
+                    <PaperKey>D</PaperKey>/<PaperKey>L</PaperKey>/<PaperKey>3</PaperKey> GUARD
+                  </span>
+                </div>
+              </div>
             </div>
 
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-2 font-mono text-xs font-bold tracking-[0.16em] text-gold uppercase">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-gold/40 bg-gold/10">2</span>
-                Climb the ladder
-              </span>
-              <ArrowRightIcon className="h-5 w-5 text-gold" />
+            <div className="ps-padrow">
+              <PadFace className="ps-modecard__pad ps-modecard__pad--sm" />
+              <p className="ps-padrow__text">Any controller on pad 1 also works.</p>
             </div>
+
+            <span className="ps-modecard__cta">
+              <span className="ps-modecard__num">2</span>
+              CLIMB THE LADDER
+              <ArrowRightIcon className="h-5 w-5" />
+            </span>
           </button>
         </div>
 
-        <div className="panel mt-5 rounded-3xl px-4 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-              <SparkleIcon className="h-4 w-4 text-gold" />
-              The cycle &mdash; and the TELL rule in one line
-            </p>
-            <RulesStrip compact />
-          </div>
-          <p className="mt-2 text-center text-sm text-fog sm:text-left">
-            Your winning move is armed as a <strong className="text-gold">TELL</strong>. Repeat it next round: whoever wins that round gets <strong>2 points</strong>.
+        <PaperCard className="ps-mode__rulecard">
+          <PaperVerbsRow />
+          <p>
+            Your winning move is armed as a <strong>TELL</strong>. Repeat it next round: whoever wins that round gets{' '}
+            <strong>2 points</strong>.
           </p>
-        </div>
+        </PaperCard>
       </main>
 
-      <footer className="flex flex-wrap items-center justify-between gap-2 text-xs text-fog/80">
+      <footer className="ps-mode__foot">
         <span>Tap a mode or press 1 / 2 · Esc returns to attract</span>
         <span>Touch screens: tap the tiles on your side</span>
       </footer>
-    </div>
+    </PaperSkyPage>
   );
-}
-
-function Key({ children }: { children: ReactNode }) {
-  return <kbd className="keycap !h-6 !min-w-6 !px-1.5 !text-[11px]">{children}</kbd>;
 }

@@ -1,8 +1,8 @@
-import type { Action, MatchState } from '../game/types';
+import type { Action, BotId, MatchState } from '../game/types';
 import type { RevealPlan } from '../game/duel-presentation';
 import { fighterAt, verbParts } from '../game/duel-presentation';
 import { MOVE_VERBS } from '../game/rules';
-import { ActionIcon, BackIcon, CheckIcon, LockIcon } from './icons';
+import { ActionIcon, BackIcon, BotIcon, CheckIcon, LockIcon } from './icons';
 import { Fighter } from './duel-fighters';
 import { cn } from '../lib/misc';
 
@@ -64,19 +64,39 @@ export interface DuelTopbarProps {
   lowTime: boolean;
   round: number;
   target: number;
+  /** Optional overrides for the top-right chip (e.g. "STAGE 1/3" on the Ladder). */
+  roundLabel?: string;
+  targetLabel?: string;
+  /** Optional overrides for the Ladder top bar. */
+  exitLabel?: string;
+  exitTestId?: string;
+  brandSub?: string;
   onMenu: () => void;
 }
 
-export function DuelTopbar({ phaseLabel, timerText, timerAria, lowTime, round, target, onMenu }: DuelTopbarProps) {
+export function DuelTopbar({
+  phaseLabel,
+  timerText,
+  timerAria,
+  lowTime,
+  round,
+  target,
+  roundLabel,
+  targetLabel,
+  exitLabel = 'Leave duel and return to mode select',
+  exitTestId = 'duel-exit',
+  brandSub = 'DUEL',
+  onMenu,
+}: DuelTopbarProps) {
   return (
     <header className="pd-topbar">
       <div className="pd-topbar__brand">
-        <button type="button" className="pd-back" onClick={onMenu} aria-label="Leave duel and return to mode select" data-testid="duel-exit">
+        <button type="button" className="pd-back" onClick={onMenu} aria-label={exitLabel} data-testid={exitTestId}>
           <BackIcon className="h-5 w-5" />
         </button>
         <span className="pd-brand">
           <span className="pd-brand__dot" aria-hidden="true" />
-          TELL <small>DUEL</small>
+          TELL <small>{brandSub}</small>
         </span>
       </div>
 
@@ -94,8 +114,8 @@ export function DuelTopbar({ phaseLabel, timerText, timerAria, lowTime, round, t
       </div>
 
       <div className="pd-topbar__round">
-        <span>ROUND {round}</span>
-        <span>FIRST TO {target}</span>
+        <span>{roundLabel ?? `ROUND ${round}`}</span>
+        <span>{targetLabel ?? `FIRST TO ${target}`}</span>
       </div>
     </header>
   );
@@ -105,7 +125,7 @@ export function DuelTopbar({ phaseLabel, timerText, timerAria, lowTime, round, t
 /*                                  Plaques                                   */
 /* -------------------------------------------------------------------------- */
 
-export type PlaqueStatus = 'choose' | 'locked' | 'reveal' | 'waiting';
+export type PlaqueStatus = 'choose' | 'locked' | 'thinking' | 'reveal' | 'waiting';
 
 export function PaperPips({ score, target, tone }: { score: number; target: number; tone: 'p1' | 'p2' }) {
   const count = Math.max(0, Math.round(target));
@@ -133,6 +153,13 @@ function StatusPill({ status }: { status: PlaqueStatus }) {
       </span>
     );
   }
+  if (status === 'thinking') {
+    return (
+      <span className="pd-status pd-status--thinking" data-testid="status-thinking">
+        THINKING<i className="pd-status__dots" aria-hidden="true" />
+      </span>
+    );
+  }
   if (status === 'reveal') {
     return (
       <span className="pd-status pd-status--reveal" data-testid="status-reveal">
@@ -155,25 +182,36 @@ export interface PlaqueProps {
   status: PlaqueStatus;
   /** True when the flying +1/+2 has just landed on this plaque's score. */
   pulse?: boolean;
+  /** Optional seat override (e.g. "YOU" or a Ladder bot name) instead of PLAYER 1 / PLAYER 2. */
+  seat?: string;
+  /** Optional creature name override (defaults to NIMBUS / EMBER for the seat). */
+  name?: string;
+  /** Ladder only: show the scouting bot icon beside the rival's name. */
+  bot?: BotId | null;
 }
 
 /** One player's cream score card. Shows only public information: score, status and the standing TELL. */
-export function Plaque({ player, score, target, armed, status, pulse = false }: PlaqueProps) {
+export function Plaque({ player, score, target, armed, status, pulse = false, seat, name, bot = null }: PlaqueProps) {
   const fighter = fighterAt(player);
   const tone = fighter.tone;
+  const seatLabel = seat ?? fighter.player;
+  const displayName = name ?? fighter.name;
   return (
     <section
       className={cn('pd-plaque', `pd-plaque--${tone}`)}
-      aria-label={`${fighter.name}, ${fighter.player}, score ${score} of ${target}`}
+      aria-label={`${displayName}, ${seatLabel}, score ${score} of ${target}`}
       data-testid={`panel-${tone}`}
       data-pulse={pulse ? 'true' : undefined}
     >
       <div className="pd-plaque__who">
         <span className="pd-plaque__left">
-          <span className="pd-plaque__seat">{fighter.player}</span>
+          <span className="pd-plaque__seat">{seatLabel}</span>
           <StatusPill status={status} />
         </span>
-        <span className="pd-plaque__name">{fighter.name}</span>
+        <span className="pd-plaque__name">
+          {bot ? <BotIcon bot={bot} className="pd-plaque__bot" /> : null}
+          {displayName}
+        </span>
       </div>
       <div className="pd-plaque__row">
         <div className="pd-plaque__score-line">
@@ -348,6 +386,77 @@ export function VerbCycle() {
   );
 }
 
+/** Solo pad for the Ladder: same paper tiles, wider key hints and pick-solo test ids. */
+export function SoloPad({
+  hints,
+  onPick,
+  disabled,
+}: {
+  hints: Record<Action, string>;
+  onPick: (action: Action) => void;
+  disabled: boolean;
+}) {
+  const actions: Action[] = ['STRIKE', 'CHARGE', 'GUARD'];
+  return (
+    <div className="pd-padgroup pd-padgroup--solo" role="group" aria-label="Your moves">
+      <p className="pd-padgroup__who">
+        <span>YOU</span> NIMBUS
+      </p>
+      <div className="pd-padgroup__tiles">
+        {actions.map((action) => (
+          <button
+            key={action}
+            type="button"
+            className={cn('pd-pad', `pd-pad--${action.toLowerCase()}`)}
+            disabled={disabled}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              if (!disabled) onPick(action);
+            }}
+            onClick={(e) => {
+              if (e.detail === 0 && !disabled) onPick(action);
+            }}
+            aria-label={`You: choose ${action} (${hints[action]})`}
+            data-testid={`pick-solo-${action}`}
+          >
+            <span className={cn('pd-pad__icon', `pd-pad__icon--${action.toLowerCase()}`)} aria-hidden="true">
+              <ActionIcon action={action} className="h-full w-full" />
+            </span>
+            <span className="pd-pad__label">{action}</span>
+            <kbd className="pd-pad__key pd-pad__key--wide">{hints[action]}</kbd>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Compact controller legend for the choose dock: three face buttons with their move names.
+ * Static layout only — it never reacts to a pick. Also drawn larger as PadFace on Mode/Intro.
+ */
+export function PadLegend({ variant = 'duel', className }: { variant?: 'duel' | 'solo'; className?: string }) {
+  return (
+    <div
+      className={cn('pd-padlegend', className)}
+      data-testid="pad-legend"
+      role="img"
+      aria-label="Controller layout: A bottom button is STRIKE, B right button is CHARGE, X left button is GUARD. Pick in secret; the screen only shows LOCKED."
+    >
+      <span className="pd-padlegend__where">{variant === 'duel' ? 'P1 PAD 1 · P2 PAD 2' : 'PAD 1'}</span>
+      <span className="pd-padlegend__item">
+        <b className="pd-padlegend__btn pd-padlegend__btn--a">A</b> STRIKE
+      </span>
+      <span className="pd-padlegend__item">
+        <b className="pd-padlegend__btn pd-padlegend__btn--b">B</b> CHARGE
+      </span>
+      <span className="pd-padlegend__item">
+        <b className="pd-padlegend__btn pd-padlegend__btn--x">X</b> GUARD
+      </span>
+    </div>
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 /*                                 Bottom band                                */
 /* -------------------------------------------------------------------------- */
@@ -357,6 +466,11 @@ export interface DuelBandProps {
   phase: 'choose' | 'locked' | 'reveal';
   plan: RevealPlan;
   onPick: (player: 0 | 1, action: Action) => void;
+  /** Duel shows both pads; solo (Ladder) shows one wider pad for the player. */
+  variant?: 'duel' | 'solo';
+  soloHints?: Record<Action, string>;
+  /** Hide the controller legend (e.g. when gamepads are not the focus). */
+  showPadLegend?: boolean;
 }
 
 /** Shared "LOCKED IN" panel shown on the lock beat and kept until impact lands. */
@@ -379,7 +493,15 @@ function LockSign() {
  * choosing shows the pads and verb cycle, the lock beat shows LOCKED IN, the windup keeps the
  * LOCKED IN panel until impact, and from impact onward the reveal shows the banner.
  */
-export function DuelBand({ started, phase, plan, onPick }: DuelBandProps) {
+export function DuelBand({
+  started,
+  phase,
+  plan,
+  onPick,
+  variant = 'duel',
+  soloHints = { STRIKE: 'A J 1', CHARGE: 'S K 2', GUARD: 'D L 3' },
+  showPadLegend = true,
+}: DuelBandProps) {
   if (phase === 'reveal' && plan.active && plan.impact) {
     return (
       <section
@@ -396,6 +518,28 @@ export function DuelBand({ started, phase, plan, onPick }: DuelBandProps) {
   const padsDisabled = !started || phase !== 'choose';
   // Locked beat and the short reveal windup both keep the LOCKED IN panel: the band is never empty.
   const showLock = phase === 'locked' || (phase === 'reveal' && plan.active);
+  const center = showLock ? (
+    <LockSign />
+  ) : (
+    <div className="pd-band__guide">
+      <VerbCycle />
+      {showPadLegend ? <PadLegend variant={variant} /> : null}
+    </div>
+  );
+
+  if (variant === 'solo') {
+    return (
+      <section
+        className={cn('pd-band', 'pd-band--choose', 'pd-band--solo', showLock && 'pd-band--locked')}
+        data-testid="duel-band"
+        aria-label={showLock ? 'Player locked in' : 'Moves and rules'}
+      >
+        <SoloPad hints={soloHints} onPick={(action) => onPick(0, action)} disabled={padsDisabled} />
+        <div className="pd-band__center">{center}</div>
+      </section>
+    );
+  }
+
   return (
     <section
       className={cn('pd-band', 'pd-band--choose', showLock && 'pd-band--locked')}
@@ -403,7 +547,7 @@ export function DuelBand({ started, phase, plan, onPick }: DuelBandProps) {
       aria-label={showLock ? 'Players locked in' : 'Moves and rules'}
     >
       <DuelPad player={0} onPick={(action) => onPick(0, action)} disabled={padsDisabled} />
-      <div className="pd-band__center">{showLock ? <LockSign /> : <VerbCycle />}</div>
+      <div className="pd-band__center">{center}</div>
       <DuelPad player={1} onPick={(action) => onPick(1, action)} disabled={padsDisabled} />
     </section>
   );
@@ -426,7 +570,46 @@ export function DuelIntro({ target }: { target: number }) {
       <p className="pd-intro__line">
         Pick in secret. Repeat a winning move for <strong>double</strong> — unless your rival reads you.
       </p>
+      <div className="pd-intro__controls">
+        <span className="pd-intro__keys">
+          <b>P1</b> A STRIKE · S CHARGE · D GUARD
+          <br />
+          <b>P2</b> J STRIKE · K CHARGE · L GUARD
+        </span>
+        <PadFace className="pd-intro__pad" />
+      </div>
       <p className="pd-intro__ready">Get ready…</p>
+    </div>
+  );
+}
+
+/**
+ * Drawn gamepad face-button layout: Y unused on top, X (left) GUARD, B (right) CHARGE,
+ * A (bottom) STRIKE. Colors follow the move palette.
+ */
+export function PadFace({ className }: { className?: string }) {
+  return (
+    <div
+      className={cn('ps-padface', className)}
+      role="img"
+      aria-label="Controller face buttons: bottom A is STRIKE, right B is CHARGE, left X is GUARD; top Y is unused."
+    >
+      <span className="ps-padface__btn ps-padface__btn--y" aria-hidden="true">
+        <b>Y</b>
+        <small>—</small>
+      </span>
+      <span className="ps-padface__btn ps-padface__btn--x" aria-hidden="true">
+        <b>X</b>
+        <small>GUARD</small>
+      </span>
+      <span className="ps-padface__btn ps-padface__btn--b" aria-hidden="true">
+        <b>B</b>
+        <small>CHARGE</small>
+      </span>
+      <span className="ps-padface__btn ps-padface__btn--a" aria-hidden="true">
+        <b>A</b>
+        <small>STRIKE</small>
+      </span>
     </div>
   );
 }

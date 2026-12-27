@@ -1,23 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createMatch, duelConfig, selectAction, stepMatch, timeLeftMs } from '../game/engine';
-import { keyToAction, roundOutcomeText } from '../game/rules';
+import { createMatch, duelConfig, selectAction, stepMatch } from '../game/engine';
+import { keyToAction } from '../game/rules';
 import type { Action, MatchState } from '../game/types';
-import {
-  FIGHTERS,
-  armedForPlaque,
-  getArmedTokens,
-  getRevealPlan,
-  revealAnnouncement,
-  type FighterPose,
-} from '../game/duel-presentation';
+import { FIGHTERS, getRevealPlan, revealAnnouncement, type FighterPose } from '../game/duel-presentation';
 import { buildLiveMatch, LIVE_HEARTBEAT_MS, type LiveBus } from '../live/bus';
 import type { BoothStore } from '../store/idb';
 import { recordDuel } from '../store/booth';
 import { initialsOr, sanitizeName, type Crown, type Settings } from '../store/types';
 import { Fighter } from '../components/duel-fighters';
-import { DuelBand, DuelIntro, DuelTopbar, ImpactSpark, MatchCelebration, Plaque, ScoreFly, SkyLayer, type PlaqueStatus } from '../components/duel-paper';
+import { DuelIntro, MatchCelebration, SkyLayer, type PlaqueStatus } from '../components/duel-paper';
+import { FightStage } from '../components/fight-stage';
 import { CheckIcon, CrownIcon, TrophyIcon } from '../components/icons';
-import { cn, formatClock, formatSecs, isTypingTarget } from '../lib/misc';
+import { cn, formatSecs, isTypingTarget } from '../lib/misc';
 import { sfx } from '../audio/sfx';
 
 export interface DuelScreenProps {
@@ -172,8 +166,6 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
     );
   }
 
-  const remaining = timeLeftMs(state);
-  const lowTime = !state.sudden && remaining <= 10_000;
   const phaseLabel = !started
     ? 'GET READY'
     : state.phase === 'locked'
@@ -193,22 +185,6 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
   };
 
   const plan = getRevealPlan(state);
-  const tokens = getArmedTokens(state);
-  const poses: [FighterPose, FighterPose] = !started
-    ? ['idle', 'idle']
-    : state.phase === 'locked'
-      ? ['locked', 'locked']
-      : state.phase === 'reveal' && plan.active
-        ? plan.pose
-        : ['idle', 'idle'];
-  const inReveal = state.phase === 'reveal' && plan.active;
-  const stances = inReveal ? plan.stances : ([null, null] as [null, null]);
-  const knocked = inReveal ? plan.knocked : ([null, null] as [null, null]);
-  const pulseP1 = inReveal && plan.scorePop && plan.winner === 1;
-  const pulseP2 = inReveal && plan.scorePop && plan.winner === 2;
-  const outcome = state.phase === 'reveal' && state.lastOutcome ? state.lastOutcome : null;
-
-  const timeline = state.phase === 'reveal' ? state.config.revealMs - state.revealLeftMs : 0;
   let announcement = '';
   if (started && state.phase === 'choose' && state.choices[0] !== null && state.choices[1] !== null) {
     announcement = 'Both players locked in.';
@@ -218,106 +194,27 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
     announcement = revealAnnouncement(plan, state, [FIGHTERS[0].name, FIGHTERS[1].name]);
   }
 
-  const arenaTestId = !started
-    ? undefined
-    : state.phase === 'choose'
-      ? 'arena-choose'
-      : state.phase === 'locked'
-        ? 'arena-locked'
-        : 'arena-reveal';
-
   return (
-    <div
-      className="pd-screen"
-      data-phase={state.phase}
-      data-started={started ? 'true' : 'false'}
-      data-outcome={state.phase === 'reveal' && plan.outcome ? plan.outcome : undefined}
-      data-flash={state.phase === 'reveal' ? plan.flash : 'none'}
-      data-shake={state.phase === 'reveal' && plan.shake ? 'true' : 'false'}
-      data-testid="paper-duel"
-    >
-      <div className="pd-world">
-        <SkyLayer />
-        <div className="pd-burst pd-burst--read" aria-hidden="true" />
-        <div className="pd-burst pd-burst--tell" aria-hidden="true" />
-
-        <DuelTopbar
-          phaseLabel={phaseLabel}
-          timerText={state.sudden ? 'SD' : formatClock(remaining)}
-          timerAria={state.sudden ? 'Sudden death' : `${Math.ceil(remaining / 1000)} seconds left`}
-          lowTime={lowTime}
-          round={state.round}
-          target={state.config.target}
-          onMenu={onMenu}
-        />
-
-        <div className="pd-hud">
-          <Plaque
-            player={0}
-            score={state.scores[0]}
-            target={state.config.target}
-            armed={armedForPlaque(tokens, 0)}
-            status={statusFor(0)}
-            pulse={pulseP1}
-          />
-          <Plaque
-            player={1}
-            score={state.scores[1]}
-            target={state.config.target}
-            armed={armedForPlaque(tokens, 1)}
-            status={statusFor(1)}
-            pulse={pulseP2}
-          />
-        </div>
-
-        <main className="pd-stage">
-          <div
-            className="pd-arena"
-            data-testid={arenaTestId}
-            data-outcome={state.phase === 'reveal' && plan.outcome ? plan.outcome : undefined}
-            data-timeline={state.phase === 'reveal' ? Math.max(0, Math.round(timeline)) : undefined}
-            data-frozen={state.phase === 'reveal' && plan.frozen ? 'true' : undefined}
-          >
-            <Fighter
-              side="p1"
-              pose={poses[0]}
-              stance={stances[0]}
-              knockedAction={knocked[0]}
-              tokens={tokens.filter((t) => t.player === 0)}
-              testId="fighter-p1"
-            />
-            <Fighter
-              side="p2"
-              pose={poses[1]}
-              stance={stances[1]}
-              knockedAction={knocked[1]}
-              tokens={tokens.filter((t) => t.player === 1)}
-              testId="fighter-p2"
-            />
-            {state.phase === 'reveal' && plan.active && plan.impactSpark ? <ImpactSpark kind="hit" /> : null}
-            {state.phase === 'reveal' && plan.active && plan.clashSpark ? <ImpactSpark kind="clash" /> : null}
-            {state.phase === 'reveal' && plan.active && outcome ? (
-              <>
-                <p className="sr-only" role="status" aria-live="polite" data-testid="callout">
-                  {roundOutcomeText(outcome.outcome, outcome.winner, outcome.points[0] + outcome.points[1])}
-                </p>
-                <p className="sr-only" data-testid="reveal-relation">
-                  {plan.relation}
-                </p>
-              </>
-            ) : null}
-          </div>
-          {!started ? <DuelIntro target={state.config.target} /> : null}
-        </main>
-
-        <DuelBand started={started} phase={state.phase} plan={plan} onPick={chooseAction} />
-        <ScoreFly plan={plan} />
-
-        <p className="sr-only" aria-live="assertive" data-testid="duel-announcer">
-          {announcement}
-        </p>
-      </div>
-    </div>
+    <FightStage
+      state={state}
+      sides={[
+        { seat: FIGHTERS[0].player, name: FIGHTERS[0].name },
+        { seat: FIGHTERS[1].player, name: FIGHTERS[1].name },
+      ]}
+      statuses={[statusFor(0), statusFor(1)]}
+      onPick={chooseAction}
+      active={started}
+      variant="duel"
+      brandSub="DUEL"
+      exitLabel="Leave duel and return to mode select"
+      exitTestId="duel-exit"
+      onMenu={onMenu}
+      phaseLabel={phaseLabel}
+      overlay={!started ? <DuelIntro target={state.config.target} /> : null}
+      announcement={announcement}
+      announcerTestId="duel-announcer"
+      screenTestId="paper-duel"
+    />
   );
 }
 

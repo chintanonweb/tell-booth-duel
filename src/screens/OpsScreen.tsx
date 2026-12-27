@@ -53,7 +53,7 @@ export function OpsScreen() {
 
   if (!api.ready) {
     return (
-      <div className="relative z-10 flex min-h-dvh flex-col items-center justify-center gap-2 p-6 text-center">
+      <div className="pd-ops relative z-10 flex min-h-dvh flex-col items-center justify-center gap-2 p-6 text-center">
         <p className="kicker">TELL · Ops console</p>
         <h1 className="text-3xl font-bold">Opening the booth controls…</h1>
       </div>
@@ -114,7 +114,7 @@ function PinGate({ expected, onUnlock }: { expected: string; onUnlock: () => voi
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
   return (
-    <div className="relative z-10 flex min-h-dvh items-center justify-center px-4 py-8">
+    <div className="pd-ops relative z-10 flex min-h-dvh items-center justify-center px-4 py-8">
       <div key={shake} className={cn('panel w-full max-w-sm rounded-[2rem] p-6 sm:p-7', shake > 0 && 'anim-shake')} data-testid="ops-pin-gate">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gold/30 bg-gold/10 text-gold">
@@ -347,7 +347,7 @@ function OpsDashboard({ api }: { api: BoothDataApi }) {
     settings.boardRange === restoredDefaults.boardRange;
 
   return (
-    <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 py-4 sm:px-6 lg:px-8" data-testid="ops-dashboard">
+    <div className="pd-ops relative z-10 mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 py-4 sm:px-6 lg:px-8" data-testid="ops-dashboard">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="kicker flex items-center gap-2 !text-gold">
