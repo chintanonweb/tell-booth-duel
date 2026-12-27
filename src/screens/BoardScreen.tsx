@@ -194,11 +194,11 @@ export function BoardScreen() {
       </main>
 
       <footer className="ticker-mask glass-line overflow-hidden rounded-full py-2" aria-label="Rules ticker">
-        <p className="sr-only">Strike beats Charge. Charge beats Guard. Guard beats Strike. Repeat a winning move for a double-or-nothing Tell.</p>
+        <p className="sr-only">Strike interrupts Charge. Charge breaks Guard. Guard blocks Strike. Repeat a winning move for a double-or-nothing Tell.</p>
         <div className="ticker-track" aria-hidden="true">
           {[0, 1].map((k) => (
             <span key={k} className="px-4 font-mono text-[11px] font-bold tracking-[0.16em] text-fog uppercase sm:text-xs">
-              STRIKE beats CHARGE · CHARGE beats GUARD · GUARD beats STRIKE &nbsp;✦&nbsp; REPEAT A WINNING MOVE = TELL ×2 &nbsp;✦&nbsp; CATCH THEIR REPEAT = READ ×2 &nbsp;✦&nbsp; EVERY RIVAL HAS A TELL &nbsp;✦&nbsp;
+              STRIKE interrupts CHARGE · CHARGE breaks GUARD · GUARD blocks STRIKE &nbsp;✦&nbsp; REPEAT A WINNING MOVE = TELL ×2 &nbsp;✦&nbsp; CATCH THEIR REPEAT = READ ×2 &nbsp;✦&nbsp; EVERY RIVAL HAS A TELL &nbsp;✦&nbsp;
             </span>
           ))}
         </div>

@@ -1,32 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import {
-  beats,
+  winsAgainst,
   counterOf,
   preyOf,
   actionAt,
   actionIndex,
   isAction,
   keyToAction,
+  verbSentence,
+  outcomeVerbSentence,
   roundOutcomeText,
   shortOutcomeLabel,
   ACTIONS,
   ACTION_META,
+  MOVE_VERBS,
+  VERB_LINES,
 } from './rules';
 import type { Action } from './types';
 
 describe('dominance cycle', () => {
-  it('STRIKE beats CHARGE, CHARGE beats GUARD, GUARD beats STRIKE', () => {
-    expect(beats('STRIKE', 'CHARGE')).toBe(true);
-    expect(beats('CHARGE', 'GUARD')).toBe(true);
-    expect(beats('GUARD', 'STRIKE')).toBe(true);
+  it('STRIKE interrupts CHARGE, CHARGE breaks GUARD, GUARD blocks STRIKE', () => {
+    expect(winsAgainst('STRIKE', 'CHARGE')).toBe(true);
+    expect(winsAgainst('CHARGE', 'GUARD')).toBe(true);
+    expect(winsAgainst('GUARD', 'STRIKE')).toBe(true);
   });
 
   it('never lets a move beat itself or its predator', () => {
     for (const a of ACTIONS) {
-      expect(beats(a, a)).toBe(false);
-      expect(beats(a, preyOf(a))).toBe(true);
-      expect(beats(a, counterOf(a))).toBe(false);
-      expect(beats(counterOf(a), a)).toBe(true);
+      expect(winsAgainst(a, a)).toBe(false);
+      expect(winsAgainst(a, preyOf(a))).toBe(true);
+      expect(winsAgainst(a, counterOf(a))).toBe(false);
+      expect(winsAgainst(counterOf(a), a)).toBe(true);
     }
   });
 
@@ -35,8 +39,8 @@ describe('dominance cycle', () => {
       expect(counterOf(preyOf(a))).toBe(a);
       expect(preyOf(counterOf(a))).toBe(a);
       expect(counterOf(counterOf(counterOf(a)))).toBe(a);
-      expect(ACTION_META[a].beats).toBe(preyOf(a));
-      expect(ACTION_META[a].losesTo).toBe(counterOf(a));
+      expect(ACTION_META[a].overcomes).toBe(preyOf(a));
+      expect(ACTION_META[a].overcomeBy).toBe(counterOf(a));
     }
   });
 
@@ -47,6 +51,85 @@ describe('dominance cycle', () => {
     expect(isAction('STRIKE')).toBe(true);
     expect(isAction('strike')).toBe(false);
     expect(isAction(null)).toBe(false);
+  });
+});
+
+describe('move verbs', () => {
+  it('MOVE_VERBS is exactly interrupts / breaks / blocks', () => {
+    expect(MOVE_VERBS).toEqual({
+      STRIKE: 'interrupts',
+      CHARGE: 'breaks',
+      GUARD: 'blocks',
+    });
+    expect(Object.keys(MOVE_VERBS).sort()).toEqual([...ACTIONS].sort());
+  });
+
+  it('every ACTION_META entry carries its verb, its prey and its counter', () => {
+    for (const a of ACTIONS) {
+      const meta = ACTION_META[a];
+      expect(meta.action).toBe(a);
+      expect(meta.label).toBe(a);
+      expect(meta.verb).toBe(MOVE_VERBS[a]);
+      expect(meta.overcomes).toBe(preyOf(a));
+      expect(meta.overcomeBy).toBe(counterOf(a));
+      expect(winsAgainst(a, meta.overcomes)).toBe(true);
+      expect(winsAgainst(a, meta.overcomeBy)).toBe(false);
+    }
+  });
+
+  it('never uses the old generic "beats" wording in player-facing copy', () => {
+    const copy = [
+      ...Object.values(MOVE_VERBS),
+      ...VERB_LINES,
+      ...ACTIONS.flatMap((a) => [ACTION_META[a].verb, ACTION_META[a].blurb]),
+      ...ACTIONS.flatMap((a) => [roundOutcomeText('WIN', a === 'STRIKE' ? 1 : 2), roundOutcomeText('READ', 1), roundOutcomeText('TELL', 2), shortOutcomeLabel('WIN', 1)]),
+    ].join(' ');
+    expect(copy).not.toMatch(/\bbeats?\b/i);
+  });
+
+  it('verbSentence joins the actor, its verb and the target', () => {
+    expect(verbSentence('GUARD', 'STRIKE')).toBe('GUARD blocks STRIKE');
+    expect(verbSentence('STRIKE', 'CHARGE')).toBe('STRIKE interrupts CHARGE');
+    expect(verbSentence('CHARGE', 'GUARD')).toBe('CHARGE breaks GUARD');
+  });
+
+  it('VERB_LINES is the three verb lines in cycle order', () => {
+    expect(VERB_LINES).toEqual([
+      'STRIKE interrupts CHARGE',
+      'CHARGE breaks GUARD',
+      'GUARD blocks STRIKE',
+    ]);
+    expect(VERB_LINES).toEqual([
+      verbSentence('STRIKE', 'CHARGE'),
+      verbSentence('CHARGE', 'GUARD'),
+      verbSentence('GUARD', 'STRIKE'),
+    ]);
+  });
+
+  it('outcomeVerbSentence returns "Same move" for equal moves', () => {
+    for (const a of ACTIONS) {
+      expect(outcomeVerbSentence(a, a)).toBe('Same move');
+    }
+  });
+
+  it('outcomeVerbSentence names the winner first regardless of argument order', () => {
+    expect(outcomeVerbSentence('CHARGE', 'STRIKE')).toBe('STRIKE interrupts CHARGE');
+    expect(outcomeVerbSentence('STRIKE', 'CHARGE')).toBe('STRIKE interrupts CHARGE');
+    expect(outcomeVerbSentence('GUARD', 'CHARGE')).toBe('CHARGE breaks GUARD');
+    expect(outcomeVerbSentence('CHARGE', 'GUARD')).toBe('CHARGE breaks GUARD');
+    expect(outcomeVerbSentence('STRIKE', 'GUARD')).toBe('GUARD blocks STRIKE');
+    expect(outcomeVerbSentence('GUARD', 'STRIKE')).toBe('GUARD blocks STRIKE');
+  });
+
+  it('outcomeVerbSentence agrees with verbSentence for every winning pair', () => {
+    for (const a of ACTIONS) {
+      for (const b of ACTIONS) {
+        if (a === b) continue;
+        const expected = winsAgainst(a, b) ? verbSentence(a, b) : verbSentence(b, a);
+        expect(outcomeVerbSentence(a, b)).toBe(expected);
+        expect(outcomeVerbSentence(a, b)).toBe(outcomeVerbSentence(b, a));
+      }
+    }
   });
 });
 
@@ -91,6 +174,7 @@ describe('type-level sanity', () => {
       const meta = ACTION_META[a as Action];
       expect(meta.label).toBe(a);
       expect(meta.blurb.length).toBeGreaterThan(5);
+      expect(meta.colorVar).toBe(`--color-${a.toLowerCase()}`);
     }
   });
 });

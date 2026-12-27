@@ -3,6 +3,17 @@ import type { Action, PlayerIndex, RoundOutcome } from './types';
 /** Index order is the dominance cycle order: 0 STRIKE, 1 CHARGE, 2 GUARD. */
 export const ACTIONS: readonly Action[] = ['STRIKE', 'CHARGE', 'GUARD'] as const;
 
+/**
+ * The three verbs that explain why a move wins.
+ * STRIKE interrupts CHARGE, CHARGE breaks GUARD, GUARD blocks STRIKE.
+ * These replace the generic word "beats" everywhere the player can see or hear it.
+ */
+export const MOVE_VERBS: Record<Action, string> = {
+  STRIKE: 'interrupts',
+  CHARGE: 'breaks',
+  GUARD: 'blocks',
+};
+
 export function actionIndex(action: Action): 0 | 1 | 2 {
   switch (action) {
     case 'STRIKE':
@@ -23,19 +34,19 @@ export function isAction(value: unknown): value is Action {
 }
 
 /**
- * STRIKE beats CHARGE, CHARGE beats GUARD, GUARD beats STRIKE.
+ * STRIKE interrupts CHARGE, CHARGE breaks GUARD, GUARD blocks STRIKE.
  * With a=STRIKE(0), b=CHARGE(1): (1-0)%3 === 1 -> true.
  */
-export function beats(a: Action, b: Action): boolean {
+export function winsAgainst(a: Action, b: Action): boolean {
   return (actionIndex(b) - actionIndex(a) + 3) % 3 === 1;
 }
 
-/** The action that beats `action`: counter(STRIKE)=GUARD, counter(CHARGE)=STRIKE, counter(GUARD)=CHARGE. */
+/** The action that counters `action`: counterOf(STRIKE)=GUARD, counterOf(CHARGE)=STRIKE, counterOf(GUARD)=CHARGE. */
 export function counterOf(action: Action): Action {
   return actionAt(actionIndex(action) + 2);
 }
 
-/** The action that `action` beats. */
+/** The action that `action` overcomes: preyOf(STRIKE)=CHARGE, preyOf(CHARGE)=GUARD, preyOf(GUARD)=STRIKE. */
 export function preyOf(action: Action): Action {
   return actionAt(actionIndex(action) + 1);
 }
@@ -43,11 +54,14 @@ export function preyOf(action: Action): Action {
 export interface ActionMeta {
   action: Action;
   label: string;
+  /** The verb this move performs on the move it defeats. */
   verb: string;
   blurb: string;
-  beats: Action;
-  losesTo: Action;
-  /** Tailwind-independent CSS variable name for the action color. */
+  /** The move this action defeats. */
+  overcomes: Action;
+  /** The move that defeats this action. */
+  overcomeBy: Action;
+  /** Tailwind-independent CSS variable name for the move color. */
   colorVar: string;
 }
 
@@ -55,31 +69,49 @@ export const ACTION_META: Record<Action, ActionMeta> = {
   STRIKE: {
     action: 'STRIKE',
     label: 'STRIKE',
-    verb: 'strikes',
-    blurb: 'Breaks a CHARGE before it lands.',
-    beats: 'CHARGE',
-    losesTo: 'GUARD',
+    verb: 'interrupts',
+    blurb: 'Interrupts a CHARGE before it lands.',
+    overcomes: 'CHARGE',
+    overcomeBy: 'GUARD',
     colorVar: '--color-strike',
   },
   CHARGE: {
     action: 'CHARGE',
     label: 'CHARGE',
-    verb: 'charges through',
+    verb: 'breaks',
     blurb: 'Breaks through a GUARD.',
-    beats: 'GUARD',
-    losesTo: 'STRIKE',
+    overcomes: 'GUARD',
+    overcomeBy: 'STRIKE',
     colorVar: '--color-charge',
   },
   GUARD: {
     action: 'GUARD',
     label: 'GUARD',
-    verb: 'guards',
-    blurb: 'Deflects a STRIKE.',
-    beats: 'STRIKE',
-    losesTo: 'CHARGE',
+    verb: 'blocks',
+    blurb: 'Blocks a STRIKE.',
+    overcomes: 'STRIKE',
+    overcomeBy: 'CHARGE',
     colorVar: '--color-guard',
   },
 };
+
+/** Sentence fragment for the move that wins: e.g. "GUARD blocks STRIKE". */
+export function verbSentence(actor: Action, target: Action): string {
+  return `${actor} ${MOVE_VERBS[actor]} ${target}`;
+}
+
+/** Verb sentence for any two different moves, naming the winner first. Equal moves return a clash phrase. */
+export function outcomeVerbSentence(a: Action, b: Action): string {
+  if (a === b) return 'Same move';
+  return winsAgainst(a, b) ? verbSentence(a, b) : verbSentence(b, a);
+}
+
+/** All three verb lines in cycle order. */
+export const VERB_LINES: readonly string[] = [
+  verbSentence('STRIKE', 'CHARGE'),
+  verbSentence('CHARGE', 'GUARD'),
+  verbSentence('GUARD', 'STRIKE'),
+] as const;
 
 export function roundOutcomeText(outcome: RoundOutcome, winner: 0 | 1 | 2, points?: number): string {
   if (outcome === 'CLASH' || winner === 0) return 'CLASH — no points';
@@ -131,4 +163,3 @@ export function keyToAction(code: string, player: PlayerIndex, solo = false): Ac
   }
   return null;
 }
-

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Action, BotId, MatchState, RoundOutcome } from '../game/types';
-import { ACTION_META, beats, roundOutcomeText } from '../game/rules';
+import { ACTION_META, outcomeVerbSentence, roundOutcomeText, winsAgainst } from '../game/rules';
 import { cn } from '../lib/misc';
 import { ActionIcon, BotIcon, CheckIcon, CrownIcon, LockIcon, SparkleIcon } from './icons';
 
@@ -295,11 +295,15 @@ export function Arena({ state, p1Label, p2Label }: ArenaProps) {
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             <ActionChip action="STRIKE" />
-            <span className="text-xs font-bold tracking-widest text-fog">BEATS</span>
+            <span className="text-xs font-bold tracking-widest text-fog">INTERRUPTS</span>
             <ActionChip action="CHARGE" />
-            <span className="text-xs font-bold tracking-widest text-fog">BEATS</span>
+            <span className="text-xs font-bold tracking-widest text-fog">·</span>
+            <ActionChip action="CHARGE" />
+            <span className="text-xs font-bold tracking-widest text-fog">BREAKS</span>
             <ActionChip action="GUARD" />
-            <span className="text-xs font-bold tracking-widest text-fog">BEATS</span>
+            <span className="text-xs font-bold tracking-widest text-fog">·</span>
+            <ActionChip action="GUARD" />
+            <span className="text-xs font-bold tracking-widest text-fog">BLOCKS</span>
             <ActionChip action="STRIKE" />
           </div>
         </div>
@@ -334,9 +338,9 @@ export function Arena({ state, p1Label, p2Label }: ArenaProps) {
     const callout = roundOutcomeText(o.outcome, o.winner, totalPoints);
     const relation = !decisive
       ? 'Same move — the armed TELL is cleared.'
-      : beats(o.p1, o.p2)
-        ? `${o.p1} beats ${o.p2}`
-        : `${o.p2} beats ${o.p1}`;
+      : winsAgainst(o.p1, o.p2)
+        ? outcomeVerbSentence(o.p1, o.p2)
+        : outcomeVerbSentence(o.p2, o.p1);
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-3 py-2 text-center" data-testid="arena-reveal">
         <div className="flex w-full items-center justify-center gap-3 sm:gap-8">

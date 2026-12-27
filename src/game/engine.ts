@@ -1,4 +1,4 @@
-import { beats } from './rules';
+import { winsAgainst } from './rules';
 import type {
   Action,
   MatchConfig,
@@ -99,7 +99,7 @@ export function scoreRound(
   if (p1 === p2) {
     return { outcome: 'CLASH', winner: 0, points: [0, 0], nextArmed: [null, null] };
   }
-  const winner: 1 | 2 = beats(p1, p2) ? 1 : 2;
+  const winner: 1 | 2 = winsAgainst(p1, p2) ? 1 : 2;
   // Only the previous round's winner can be armed. At most one side is non-null.
   const armedPlayer: 1 | 2 | 0 = armed[0] !== null ? 1 : armed[1] !== null ? 2 : 0;
   const armedPlayerRepeated =

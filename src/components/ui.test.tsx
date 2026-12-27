@@ -109,7 +109,7 @@ describe('Arena public rendering', () => {
     expect(screen.getByTestId('reveal-left')).toHaveAttribute('data-state', 'winner');
     expect(screen.getByTestId('reveal-right')).toHaveAttribute('data-state', 'loser');
     expect(screen.getByTestId('callout')).toHaveTextContent('P1 takes the round');
-    expect(screen.getByTestId('reveal-relation')).toHaveTextContent('STRIKE beats CHARGE');
+    expect(screen.getByTestId('reveal-relation')).toHaveTextContent('STRIKE interrupts CHARGE');
   });
 
   it('labels READ and CLASH outcomes correctly', () => {
@@ -139,7 +139,7 @@ describe('Arena public rendering', () => {
 describe('RulesStrip and RulesModal', () => {
   it('describes the dominance cycle accessibly', () => {
     render(<RulesStrip />);
-    expect(screen.getByRole('img', { name: /Strike beats Charge/i })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Strike interrupts Charge/i })).toBeInTheDocument();
   });
 
   it('renders a modal dialog, closes on Escape and on backdrop click', () => {

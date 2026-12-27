@@ -5,9 +5,9 @@ import { ActionIcon, ArrowRightIcon, CloseIcon } from './icons';
 import { cn } from '../lib/misc';
 
 const CYCLE: Array<{ action: 'STRIKE' | 'CHARGE' | 'GUARD'; verb: string }> = [
-  { action: 'STRIKE', verb: 'beats CHARGE' },
-  { action: 'CHARGE', verb: 'beats GUARD' },
-  { action: 'GUARD', verb: 'beats STRIKE' },
+  { action: 'STRIKE', verb: 'interrupts CHARGE' },
+  { action: 'CHARGE', verb: 'breaks GUARD' },
+  { action: 'GUARD', verb: 'blocks STRIKE' },
 ];
 
 /** Accessible dominance-cycle strip: STRIKE › CHARGE › GUARD › STRIKE. */
@@ -16,7 +16,7 @@ export function RulesStrip({ compact = false, className }: { compact?: boolean; 
     <div
       className={cn('flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1.5', className)}
       role="img"
-      aria-label="Strike beats Charge. Charge beats Guard. Guard beats Strike."
+      aria-label="Strike interrupts Charge. Charge breaks Guard. Guard blocks Strike."
     >
       {CYCLE.map(({ action, verb }) => (
         <span key={action} className="inline-flex items-center gap-1.5">
