@@ -5,9 +5,11 @@ import type { Action, BotId, MatchState } from '../game/types';
 import {
   LADDER_LENGTH,
   LADDER_STAGES,
+  INITIAL_LADDER_RETRIES,
   createLadderStageConfig,
   nextLadderStep,
   summarizeLadderRun,
+  type LadderRetryKind,
   type LadderStageDef,
   type StageResult,
 } from '../game/ladder';
@@ -72,6 +74,10 @@ const SOLO_HINTS: Record<Action, string> = { STRIKE: 'A J 1', CHARGE: 'S K 2', G
 export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit }: LadderScreenProps) {
   const [stageIndex, setStageIndex] = useState(0);
   const [mode, setMode] = useState<LadderMode>('intro');
+  const [retryInfo, setRetryInfo] = useState<{ kind: Exclude<LadderRetryKind, null>; stageIndex: number }>({
+    kind: 'rookie-loss',
+    stageIndex: 0,
+  });
   const [state, setState] = useState<MatchState>(() => createMatch(createLadderStageConfig(0)));
   const [, setBotId] = useState<BotId>('ROOKIE');
 
@@ -89,7 +95,7 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
   const plannedRoundRef = useRef<number>(-1);
   const observedRef = useRef<Set<number>>(new Set());
   const stageEndRef = useRef<number>(-1);
-  const retryUsedRef = useRef(false);
+  const retriesRef = useRef(INITIAL_LADDER_RETRIES);
   const resultsRef = useRef<StageResult[]>([]);
   const stageHistoriesRef = useRef<MatchState['history'][]>([]);
 
@@ -125,7 +131,7 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
 
   /* Start the run on mount; clean up on unmount. */
   useEffect(() => {
-    retryUsedRef.current = false;
+    retriesRef.current = INITIAL_LADDER_RETRIES;
     beginStage(0);
     return () => {
       clearTimers();
@@ -241,16 +247,18 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
 
     const def = LADDER_STAGES[stageIndex];
     if (!def) return;
-    const playerWon = state.winner === 1;
-    const step = nextLadderStep(stageIndex, playerWon, retryUsedRef.current);
+    const outcome = state.winner === 1 ? 'win' : state.winner === 2 ? 'loss' : 'draw';
+    const playerWon = outcome === 'win';
+    const step = nextLadderStep(stageIndex, outcome, retriesRef.current);
 
     if (step.action === 'retry') {
-      // One rematch after a loss to Rookie: keep the rounds for scouting, but not as a stage result.
-      retryUsedRef.current = step.retryUsed;
+      // Keep the rounds for scouting, but not as a stage result: this is a rematch, not an elimination.
+      retriesRef.current = step.retries;
       stageHistoriesRef.current = [...stageHistoriesRef.current, state.history];
-      sfx.play('deny');
+      sfx.play(outcome === 'draw' ? 'clash' : 'deny');
+      setRetryInfo({ kind: step.retryKind ?? 'rookie-loss', stageIndex: step.nextStageIndex });
       setMode('retry');
-      stageClearTimerRef.current = window.setTimeout(() => beginStage(0), RETRY_MS);
+      stageClearTimerRef.current = window.setTimeout(() => beginStage(step.nextStageIndex), RETRY_MS);
       return;
     }
 
@@ -258,6 +266,7 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
       stageIndex,
       bot: def.bot,
       won: playerWon,
+      outcome,
       scores: [state.scores[0], state.scores[1]],
       durationMs: Math.min(state.elapsedMs, state.config.timeCapMs + 12_000),
     };
@@ -330,7 +339,7 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
         onClimbAgain={() => {
           resultsRef.current = [];
           stageHistoriesRef.current = [];
-          retryUsedRef.current = false;
+          retriesRef.current = INITIAL_LADDER_RETRIES;
           beginStage(0);
         }}
         onMenu={onMenu}
@@ -347,7 +356,9 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
       : mode === 'stageClear'
         ? 'CLEARED'
         : mode === 'retry'
-          ? 'ONE MORE SHOT'
+          ? retryInfo.kind === 'draw'
+            ? 'DRAW · REMATCH'
+            : 'ONE MORE SHOT'
             : state.phase === 'locked'
             ? 'LOCKED'
             : state.phase === 'reveal'
@@ -426,7 +437,7 @@ export function LadderScreen({ store, bus, settings, refreshData, onMenu, onExit
         ) : mode === 'stageClear' ? (
           <StageClearCard stageIndex={stageIndex} def={def} nextDef={nextDef} scores={state.scores} />
         ) : mode === 'retry' ? (
-          <StageRetryCard def={def} scores={state.scores} />
+          <StageRetryCard def={def} scores={state.scores} kind={retryInfo.kind} />
         ) : null
       }
       announcement={announcement}
@@ -468,20 +479,36 @@ function LadderIntroCard({ stageIndex, def }: { stageIndex: number; def: LadderS
   );
 }
 
-function StageRetryCard({ def, scores }: { def: LadderStageDef; scores: readonly [number, number] }) {
+function StageRetryCard({
+  def,
+  scores,
+  kind,
+}: {
+  def: LadderStageDef;
+  scores: readonly [number, number];
+  kind: Exclude<LadderRetryKind, null>;
+}) {
+  const isDraw = kind === 'draw';
+  const bot = def.bot;
   return (
-    <div className="pd-laddercard pd-laddercard--retry anim-pop" data-testid="ladder-retry">
-      <span className="pd-laddercard__bot pd-laddercard__bot--rookie" aria-hidden="true">
-        <BotIcon bot="ROOKIE" className="h-11 w-11" />
+    <div
+      className={cn('pd-laddercard', 'anim-pop', isDraw ? 'pd-laddercard--retry-draw' : 'pd-laddercard--retry')}
+      data-testid="ladder-retry"
+      data-reason={kind}
+    >
+      <span className={cn('pd-laddercard__bot', `pd-laddercard__bot--${bot.toLowerCase()}`)} aria-hidden="true">
+        <BotIcon bot={bot} className="h-11 w-11" />
       </span>
       <p className="pd-laddercard__kicker">
-        ROOKIE · YOU {scores[0]} — {scores[1]} {def.name.toUpperCase()}
+        {isDraw ? 'LEVEL STAGE' : 'ROOKIE REMATCH'} · YOU {scores[0]} — {scores[1]} {def.name.toUpperCase()}
       </p>
-      <h2 className="pd-laddercard__title">ONE MORE SHOT</h2>
+      <h2 className="pd-laddercard__title">{isDraw ? 'ALL SQUARE' : 'ONE MORE SHOT'}</h2>
       <p className="pd-laddercard__blurb">
-        Rookie gives you one rematch. Read the pattern, mix your moves — this is your second chance.
+        {isDraw
+          ? `Nobody took that stage — it ended level. One rematch against ${def.name}, same target; win it and the run continues.`
+          : 'Rookie gives you one rematch. Read the pattern, mix your moves — this is your second chance.'}
       </p>
-      <p className="pd-laddercard__ready">Rematch starting…</p>
+      <p className="pd-laddercard__ready">{isDraw ? 'Rematch starting…' : 'Rematch starting…'}</p>
     </div>
   );
 }
@@ -660,12 +687,25 @@ function LadderSummary({
     return () => window.removeEventListener('keydown', onKey);
   }, [handleSave]);
 
-  const title = wonRun ? 'RUN CLEARED' : cleared === 0 ? `${lastBotDef.name.toUpperCase()} GOT YOU` : `${lastBotDef.name.toUpperCase()} READ YOU`;
+  const lastResult = results.find((r) => r.stageIndex === reachedStage) ?? (cleared === 0 ? results[0] : undefined);
+  const finalOutcome = wonRun ? 'win' : (lastResult?.outcome ?? (lastResult?.won ? 'win' : 'loss'));
+  const drewOut = !wonRun && finalOutcome === 'draw';
+  const title = wonRun
+    ? 'RUN CLEARED'
+    : drewOut
+      ? `DRAW WITH ${lastBotDef.name.toUpperCase()}`
+      : cleared === 0
+        ? `${lastBotDef.name.toUpperCase()} GOT YOU`
+        : `${lastBotDef.name.toUpperCase()} READ YOU`;
   const subtitle = wonRun
     ? 'You beat Rookie, Analyst and The House in one run.'
-    : cleared === 0
-      ? 'No stages cleared this time. Watch the bot, hide your habits, climb again.'
-      : `You cleared ${cleared} of ${LADDER_LENGTH} stages before ${lastBotDef.name} cracked your pattern.`;
+    : drewOut
+      ? cleared === 0
+        ? `Nobody took a stage — ${lastBotDef.name} held you level in the final round.`
+        : `You cleared ${cleared} of ${LADDER_LENGTH} stages before ${lastBotDef.name} held you to a draw.`
+      : cleared === 0
+        ? 'No stages cleared this time. Watch the bot, hide your habits, climb again.'
+        : `You cleared ${cleared} of ${LADDER_LENGTH} stages before ${lastBotDef.name} cracked your pattern.`;
 
   const strongTells = report.candidates.slice(0, 2);
 
@@ -701,11 +741,12 @@ function LadderSummary({
             <div className="ps-summary__stages">
               {LADDER_STAGES.map((stage, i) => {
                 const result = results.find((r) => r.stageIndex === i);
-                const stateLabel = !result ? 'NOT REACHED' : result.won ? 'CLEARED' : 'STOPPED HERE';
+                const drew = result?.outcome === 'draw';
+                const stateLabel = !result ? 'NOT REACHED' : drew ? 'DRAWN' : result.won ? 'CLEARED' : 'STOPPED HERE';
                 return (
                   <div
                     key={stage.bot}
-                    className={cn('ps-stagecard', result?.won && 'is-won', result && !result.won && 'is-lost')}
+                    className={cn('ps-stagecard', result?.won && 'is-won', result && !result.won && !drew && 'is-lost', drew && 'is-drawn')}
                     data-stage={stage.bot}
                   >
                     <span className="ps-stagecard__head">
@@ -714,7 +755,9 @@ function LadderSummary({
                       <em>{stateLabel}</em>
                     </span>
                     <span className="ps-stagecard__line">
-                      {result ? `You ${result.scores[0]} — ${result.scores[1]} bot · ${formatSecs(result.durationMs)}` : `First to ${stage.target}`}
+                      {result
+                        ? `${drew ? 'Drawn ' : 'You '}${result.scores[0]} — ${result.scores[1]} bot · ${formatSecs(result.durationMs)}`
+                        : `First to ${stage.target}`}
                     </span>
                   </div>
                 );

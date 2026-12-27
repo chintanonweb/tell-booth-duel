@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   LADDER_LENGTH,
   LADDER_STAGES,
+  DRAW_RETRIES_PER_STAGE,
+  INITIAL_LADDER_RETRIES,
   ROOKIE_RETRIES,
   createLadderStageConfig,
   nextLadderStep,
@@ -86,24 +88,60 @@ describe('summarizeLadderRun', () => {
 });
 
 
-describe('Rookie rematch', () => {
+describe('rematch and draw rules', () => {
   it('grants exactly one retry after a loss to Rookie', () => {
     expect(ROOKIE_RETRIES).toBe(1);
-    const first = nextLadderStep(0, false, false);
-    expect(first).toEqual({ action: 'retry', retryUsed: true, nextStageIndex: 0 });
-    const second = nextLadderStep(0, false, true);
-    expect(second).toEqual({ action: 'summary', retryUsed: true, nextStageIndex: 0 });
+    const first = nextLadderStep(0, 'loss', INITIAL_LADDER_RETRIES);
+    expect(first.action).toBe('retry');
+    expect(first.retryKind).toBe('rookie-loss');
+    expect(first.nextStageIndex).toBe(0);
+    expect(first.retries.rookieLossUsed).toBe(true);
+    const second = nextLadderStep(0, 'loss', first.retries);
+    expect(second.action).toBe('summary');
+    expect(second.retryKind).toBeNull();
   });
 
-  it('does not grant a retry for losses to Analyst or The House', () => {
-    expect(nextLadderStep(1, false, false).action).toBe('summary');
-    expect(nextLadderStep(2, false, false).action).toBe('summary');
-    expect(nextLadderStep(2, false, true).action).toBe('summary');
+  it('does not grant a Rookie-loss retry for losses to Analyst or The House', () => {
+    expect(nextLadderStep(1, 'loss', INITIAL_LADDER_RETRIES).action).toBe('summary');
+    expect(nextLadderStep(2, 'loss', INITIAL_LADDER_RETRIES).action).toBe('summary');
+    expect(nextLadderStep(2, 'loss', { rookieLossUsed: true, drawUsed: [] }).action).toBe('summary');
+  });
+
+  it('grants one rematch after a draw on a stage, then ends on a draw', () => {
+    expect(DRAW_RETRIES_PER_STAGE).toBe(1);
+    for (const stage of [0, 1, 2]) {
+      const first = nextLadderStep(stage, 'draw', INITIAL_LADDER_RETRIES);
+      expect(first.action).toBe('retry');
+      expect(first.retryKind).toBe('draw');
+      expect(first.nextStageIndex).toBe(stage);
+      expect(first.retries.drawUsed).toEqual([stage]);
+      const second = nextLadderStep(stage, 'draw', first.retries);
+      expect(second.action).toBe('summary');
+      expect(second.retryKind).toBeNull();
+    }
+  });
+
+  it('tracks the draw rematch per stage and independently from the Rookie-loss retry', () => {
+    const drawn = nextLadderStep(0, 'draw', INITIAL_LADDER_RETRIES);
+    expect(drawn.retries.rookieLossUsed).toBe(false);
+    const lost = nextLadderStep(0, 'loss', drawn.retries);
+    expect(lost.action).toBe('retry');
+    expect(lost.retryKind).toBe('rookie-loss');
+    expect(lost.retries.drawUsed).toEqual([0]);
+    // Stage 1 still has its own draw rematch available after advancing.
+    const advanced = nextLadderStep(0, 'win', lost.retries);
+    expect(advanced.action).toBe('next');
+    expect(advanced.nextStageIndex).toBe(1);
+    const analystDraw = nextLadderStep(1, 'draw', advanced.retries);
+    expect(analystDraw.action).toBe('retry');
+    expect(analystDraw.retries.drawUsed).toEqual([0, 1]);
   });
 
   it('moves to the next stage on a win and summarises after clearing The House', () => {
-    expect(nextLadderStep(0, true, false)).toEqual({ action: 'next', retryUsed: false, nextStageIndex: 1 });
-    expect(nextLadderStep(1, true, true)).toEqual({ action: 'next', retryUsed: true, nextStageIndex: 2 });
-    expect(nextLadderStep(2, true, false)).toEqual({ action: 'summary', retryUsed: false, nextStageIndex: 2 });
+    const first = nextLadderStep(0, 'win', INITIAL_LADDER_RETRIES);
+    expect(first).toMatchObject({ action: 'next', retryKind: null, nextStageIndex: 1 });
+    const second = nextLadderStep(1, 'win', { rookieLossUsed: true, drawUsed: [] });
+    expect(second).toMatchObject({ action: 'next', nextStageIndex: 2 });
+    expect(nextLadderStep(2, 'win', INITIAL_LADDER_RETRIES)).toMatchObject({ action: 'summary', nextStageIndex: 2 });
   });
 });

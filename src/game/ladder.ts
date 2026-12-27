@@ -57,10 +57,14 @@ export function createLadderStageConfig(index: number, chooseMsByRound: readonly
   };
 }
 
+export type StageOutcome = 'win' | 'loss' | 'draw';
+
 export interface StageResult {
   stageIndex: number;
   bot: BotId;
   won: boolean;
+  /** Win, loss, or a tied stage (e.g. three sudden-death clashes). Older records omit this. */
+  outcome?: StageOutcome;
   scores: [number, number];
   durationMs: number;
 }
@@ -86,27 +90,67 @@ export function summarizeLadderRun(results: StageResult[]): {
 }
 
 
-/** How many rematches a player gets after losing on stage 1 (Rookie). */
+/** One rematch after a first loss to Rookie on stage 1. */
 export const ROOKIE_RETRIES = 1;
+/** One rematch after a drawn stage, per stage index. */
+export const DRAW_RETRIES_PER_STAGE = 1;
 
 export type LadderStepAction = 'retry' | 'next' | 'summary';
+export type LadderRetryKind = 'rookie-loss' | 'draw' | null;
+
+export interface LadderRetryState {
+  /** True once the one Rookie-loss rematch has been used. */
+  rookieLossUsed: boolean;
+  /** Stage indexes that already used their one draw rematch. */
+  drawUsed: readonly number[];
+}
+
+export const INITIAL_LADDER_RETRIES: LadderRetryState = { rookieLossUsed: false, drawUsed: [] };
 
 export interface LadderStep {
   action: LadderStepAction;
-  /** Whether the one Rookie rematch has been used after this step. */
-  retryUsed: boolean;
+  /** Why a retry was granted (null for next / summary). */
+  retryKind: LadderRetryKind;
+  retries: LadderRetryState;
   nextStageIndex: number;
 }
 
 /**
- * Decide what happens after a stage ends. A loss to Rookie on the first attempt grants one rematch
- * (so nobody is out after two rounds); a second Rookie loss, or any loss to Analyst / The House, ends the run.
+ * Decide what happens after a stage ends.
+ * - A win advances; clearing The House ends the run cleared.
+ * - A draw grants one rematch on that same stage, then the run ends on an honest draw.
+ * - A first loss to Rookie on stage 1 grants one rematch, so nobody is out after two rounds;
+ *   any other loss ends the run.
  */
-export function nextLadderStep(stageIndex: number, playerWon: boolean, retryUsed: boolean): LadderStep {
-  if (playerWon) {
-    if (stageIndex < LADDER_LENGTH - 1) return { action: 'next', retryUsed, nextStageIndex: stageIndex + 1 };
-    return { action: 'summary', retryUsed, nextStageIndex: stageIndex };
+export function nextLadderStep(
+  stageIndex: number,
+  outcome: StageOutcome,
+  retries: LadderRetryState = INITIAL_LADDER_RETRIES,
+): LadderStep {
+  if (outcome === 'win') {
+    if (stageIndex < LADDER_LENGTH - 1) {
+      return { action: 'next', retryKind: null, retries, nextStageIndex: stageIndex + 1 };
+    }
+    return { action: 'summary', retryKind: null, retries, nextStageIndex: stageIndex };
   }
-  if (stageIndex === 0 && !retryUsed) return { action: 'retry', retryUsed: true, nextStageIndex: 0 };
-  return { action: 'summary', retryUsed, nextStageIndex: stageIndex };
+  if (outcome === 'draw') {
+    if (!retries.drawUsed.includes(stageIndex)) {
+      return {
+        action: 'retry',
+        retryKind: 'draw',
+        retries: { ...retries, drawUsed: [...retries.drawUsed, stageIndex] },
+        nextStageIndex: stageIndex,
+      };
+    }
+    return { action: 'summary', retryKind: null, retries, nextStageIndex: stageIndex };
+  }
+  if (stageIndex === 0 && !retries.rookieLossUsed) {
+    return {
+      action: 'retry',
+      retryKind: 'rookie-loss',
+      retries: { ...retries, rookieLossUsed: true },
+      nextStageIndex: 0,
+    };
+  }
+  return { action: 'summary', retryKind: null, retries, nextStageIndex: stageIndex };
 }
