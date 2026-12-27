@@ -274,7 +274,7 @@ export class AnalystBot implements BotModel {
   choose(ctx: BotContext): Action {
     // After a clash both sides played the same move. A counter-last player would answer our last
     // move with its counter again, and countering that would repeat the clash forever. Instead,
-    // repeat the clamped move: the predictable counter to it loses to it, so the clash chain breaks.
+    // replay the clashed move: the predictable counter now beats it, so the round is decided.
     if (ctx.playerLast && ctx.botLast && ctx.playerLast === ctx.botLast) return ctx.botLast;
     if (this.rng() < this.epsilon) return randomAction(this.rng);
     if (ctx.playerArmed) return counterOf(ctx.playerArmed);
