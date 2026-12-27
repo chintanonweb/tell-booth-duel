@@ -51,7 +51,8 @@ export function normalizeCrown(value: unknown): Crown | null {
   if (!name) return null;
   const reign = Math.max(1, Math.floor(Number(raw.reign) || 1));
   const since = Number.isFinite(Number(raw.since)) ? Number(raw.since) : Date.now();
-  return { name, reign, since };
+  const side = raw.side === 1 || raw.side === 2 ? raw.side : undefined;
+  return { name, reign, since, ...(side !== undefined ? { side } : {}) };
 }
 
 export async function loadCrown(store: BoothStore): Promise<Crown | null> {
@@ -62,13 +63,16 @@ export async function loadCrown(store: BoothStore): Promise<Crown | null> {
   }
 }
 
-/** Same winner keeps the crown and extends the reign; a new winner takes it with reign 1. */
-export function nextCrown(current: Crown | null, winnerName: string, now: number): Crown {
+/**
+ * Same winner keeps the crown and extends the reign (the seat updates to the latest win);
+ * a new winner takes it with reign 1 and the seat they won from.
+ */
+export function nextCrown(current: Crown | null, winnerName: string, now: number, winnerSide: 1 | 2 = 1): Crown {
   const name = sanitizeName(winnerName, 3) || 'P1';
   if (current && current.name === name) {
-    return { name, reign: Math.max(1, current.reign) + 1, since: current.since };
+    return { name, reign: Math.max(1, current.reign) + 1, since: current.since, side: winnerSide };
   }
-  return { name, reign: 1, since: now };
+  return { name, reign: 1, since: now, side: winnerSide };
 }
 
 /* ---------------------------------- queue ---------------------------------- */
@@ -202,7 +206,12 @@ export async function recordDuel(
   if (record.winnerSide === 0) {
     return { match: saved, crown: input.currentCrown };
   }
-  const crown = nextCrown(input.currentCrown, record.winnerName, record.createdAt);
+  const crown = nextCrown(
+    input.currentCrown,
+    record.winnerName,
+    record.createdAt,
+    record.winnerSide === 2 ? 2 : 1,
+  );
   await store.setKV(KV_KEYS.crown, crown);
   return { match: saved, crown };
 }

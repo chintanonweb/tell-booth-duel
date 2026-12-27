@@ -33,6 +33,13 @@ export interface Crown {
   reign: number;
   /** Epoch ms of the first win of the current reign. */
   since: number;
+  /** Seat the champion last won from: 1 = Player 1 / NIMBUS, 2 = Player 2 / EMBER. Absent on older stored crowns. */
+  side?: 1 | 2;
+}
+
+/** Seat whose character represents the champion: 2 when the last win came as Player 2 (EMBER), else 1 (NIMBUS). */
+export function championSide(crown: Crown | null): 1 | 2 {
+  return crown?.side === 2 ? 2 : 1;
 }
 
 export type DuelSeconds = 30 | 45 | 60;

@@ -9,6 +9,8 @@ export interface LiveOutcome {
   winner: 0 | 1 | 2;
   points: [number, number];
   round: number;
+  /** The armed move(s) standing before this round was played. Public once the round is revealed. */
+  armedBefore: [Action | null, Action | null];
 }
 
 /** Everything the spectator board may show. Built from an engine state; never includes unrevealed choices. */
@@ -24,6 +26,8 @@ export interface LiveMatch {
   round: number;
   phase: Phase;
   timeLeftMs: number;
+  /** Public reveal timing only (ms left in the reveal window); never a choice. */
+  revealLeftMs: number;
   sudden: boolean;
   armed: [Action | null, Action | null];
   lastOutcome: LiveOutcome | null;
@@ -76,10 +80,19 @@ export function buildLiveMatch(state: MatchState, labels: LiveLabels): LiveMatch
     round: state.round,
     phase: state.phase,
     timeLeftMs: timeLeftMs(state),
+    revealLeftMs: state.revealLeftMs,
     sudden: state.sudden,
     armed: [state.armed[0], state.armed[1]],
     lastOutcome: rec
-      ? { p1: rec.p1, p2: rec.p2, outcome: rec.outcome, winner: rec.winner, points: [rec.points[0], rec.points[1]], round: rec.round }
+      ? {
+          p1: rec.p1,
+          p2: rec.p2,
+          outcome: rec.outcome,
+          winner: rec.winner,
+          points: [rec.points[0], rec.points[1]],
+          round: rec.round,
+          armedBefore: [rec.armedBefore[0], rec.armedBefore[1]],
+        }
       : null,
   };
 }

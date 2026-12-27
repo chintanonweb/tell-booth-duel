@@ -25,6 +25,8 @@ import {
 } from './booth';
 import {
   DEFAULT_SETTINGS,
+  championSide,
+  clampDuelSeconds,
   dayKey,
   formatDuration,
   formatSeconds,
@@ -33,7 +35,6 @@ import {
   sanitizeName,
   sanitizePin,
   sanitizeQueueName,
-  clampDuelSeconds,
 } from './types';
 import type { RoundRecord } from '../game/types';
 
@@ -92,11 +93,33 @@ describe('sanitizers and formatting', () => {
 describe('Crown logic', () => {
   it('creates a first champion and extends the reign on a repeat win', () => {
     const first = nextCrown(null, 'ace', 1000);
-    expect(first).toEqual({ name: 'ACE', reign: 1, since: 1000 });
+    expect(first).toEqual({ name: 'ACE', reign: 1, since: 1000, side: 1 });
     const second = nextCrown(first, 'ACE', 2000);
-    expect(second).toEqual({ name: 'ACE', reign: 2, since: 1000 });
+    expect(second).toEqual({ name: 'ACE', reign: 2, since: 1000, side: 1 });
     const third = nextCrown(second, 'BOB', 3000);
-    expect(third).toEqual({ name: 'BOB', reign: 1, since: 3000 });
+    expect(third).toEqual({ name: 'BOB', reign: 1, since: 3000, side: 1 });
+  });
+
+  it('stores the seat the champion won from and updates it on later wins', () => {
+    // Winning as Player 2 (EMBER) stores side 2.
+    const asP2 = nextCrown(null, 'ace', 1000, 2);
+    expect(asP2).toEqual({ name: 'ACE', reign: 1, since: 1000, side: 2 });
+
+    // Same champion winning again as P2 keeps reign/since.
+    const againP2 = nextCrown(asP2, 'ACE', 2000, 2);
+    expect(againP2).toEqual({ name: 'ACE', reign: 2, since: 1000, side: 2 });
+
+    // Same champion winning later from the other seat updates the side but keeps reign/since.
+    const switchedP1 = nextCrown(againP2, 'ACE', 3000, 1);
+    expect(switchedP1).toEqual({ name: 'ACE', reign: 3, since: 1000, side: 1 });
+    const backP2 = nextCrown(switchedP1, 'ace', 4000, 2);
+    expect(backP2).toEqual({ name: 'ACE', reign: 4, since: 1000, side: 2 });
+
+    // A new champion resets reign, since and takes the new winner's side.
+    const newP1 = nextCrown(backP2, 'BOB', 5000, 1);
+    expect(newP1).toEqual({ name: 'BOB', reign: 1, since: 5000, side: 1 });
+    const newP2 = nextCrown(newP1, 'CAT', 6000, 2);
+    expect(newP2).toEqual({ name: 'CAT', reign: 1, since: 6000, side: 2 });
   });
 
   it('normalizes corrupted crown data', () => {
@@ -105,6 +128,24 @@ describe('Crown logic', () => {
     expect(normalizeCrown({ name: '!!' })).toBeNull();
     expect(normalizeCrown({ name: 'ace', reign: 0, since: 'x' })).toMatchObject({ name: 'ACE', reign: 1 });
     expect(typeof normalizeCrown({ name: 'ace', reign: 3, since: 5 })?.since).toBe('number');
+  });
+
+  it('keeps a valid champion seat and drops invalid or absent ones', () => {
+    expect(normalizeCrown({ name: 'ace', side: 1 })).toMatchObject({ name: 'ACE', side: 1 });
+    expect(normalizeCrown({ name: 'ace', side: 2 })).toMatchObject({ name: 'ACE', side: 2 });
+    expect(normalizeCrown({ name: 'ace' })).not.toHaveProperty('side');
+    expect(normalizeCrown({ name: 'ace', side: 0 })).not.toHaveProperty('side');
+    expect(normalizeCrown({ name: 'ace', side: 3 })).not.toHaveProperty('side');
+    expect(normalizeCrown({ name: 'ace', side: '2' })).not.toHaveProperty('side');
+    expect(normalizeCrown({ name: 'ace', side: null })).not.toHaveProperty('side');
+    expect(normalizeCrown({ name: 'ace', side: -1 })).not.toHaveProperty('side');
+  });
+
+  it('maps a stored crown to the mascot side that represents it', () => {
+    expect(championSide(null)).toBe(1);
+    expect(championSide({ name: 'ACE', reign: 1, since: 1 })).toBe(1);
+    expect(championSide({ name: 'ACE', reign: 1, since: 1, side: 1 })).toBe(1);
+    expect(championSide({ name: 'ACE', reign: 1, since: 1, side: 2 })).toBe(2);
   });
 });
 
@@ -198,12 +239,12 @@ describe('memory store and business operations', () => {
 
     expect(await loadCrown(store)).toBeNull();
     const r1 = await recordDuel(store, { history: [rec()], scores: [5, 1], winner: 1, winnerName: 'ace', loserName: 'bob', durationMs: 20_000, now: 1_000, currentCrown: null });
-    expect(r1.crown).toEqual({ name: 'ACE', reign: 1, since: 1_000 });
+    expect(r1.crown).toEqual({ name: 'ACE', reign: 1, since: 1_000, side: 1 });
     expect(r1.match.id).toBe(1);
     const r2 = await recordDuel(store, { history: [rec()], scores: [5, 2], winner: 1, winnerName: 'ACE', loserName: 'cat', durationMs: 21_000, now: 2_000, currentCrown: r1.crown });
-    expect(r2.crown).toEqual({ name: 'ACE', reign: 2, since: 1_000 });
+    expect(r2.crown).toEqual({ name: 'ACE', reign: 2, since: 1_000, side: 1 });
     expect(r2.match.id).toBe(2);
-    expect(await loadCrown(store)).toEqual({ name: 'ACE', reign: 2, since: 1_000 });
+    expect(await loadCrown(store)).toEqual({ name: 'ACE', reign: 2, since: 1_000, side: 1 });
     const draw = await recordDuel(store, { history: [], scores: [2, 2], winner: 3, winnerName: 'ace', loserName: 'bob', durationMs: 1000, now: 3_000, currentCrown: r2.crown });
     expect(draw.crown).toEqual(r2.crown);
     expect(draw.match.winnerSide).toBe(0);
@@ -218,6 +259,76 @@ describe('memory store and business operations', () => {
     expect(await loadQueue(store)).toEqual(['ACE', 'BOB']);
     await store.setKV(KV_KEYS.queue, 'broken');
     expect(await loadQueue(store)).toEqual([]);
+  });
+
+  it('records the winner side on the crown through recordDuel', async () => {
+    const store = createMemoryStore();
+    // First win as Player 2 -> EMBER holds the Crown.
+    const p2Win = await recordDuel(store, {
+      history: [rec({ winner: 2, points: [0, 1] })],
+      scores: [1, 5],
+      winner: 2,
+      winnerName: 'bob',
+      loserName: 'ace',
+      durationMs: 12_000,
+      now: 100,
+      currentCrown: null,
+    });
+    expect(p2Win.crown).toEqual({ name: 'BOB', reign: 1, since: 100, side: 2 });
+    expect(await loadCrown(store)).toEqual({ name: 'BOB', reign: 1, since: 100, side: 2 });
+
+    // Same champion wins again as Player 2: reign grows, side stays 2.
+    const p2Again = await recordDuel(store, {
+      history: [rec({ winner: 2, points: [0, 1] })],
+      scores: [0, 5],
+      winner: 2,
+      winnerName: 'BOB',
+      loserName: 'CAT',
+      durationMs: 10_000,
+      now: 200,
+      currentCrown: p2Win.crown,
+    });
+    expect(p2Again.crown).toEqual({ name: 'BOB', reign: 2, since: 100, side: 2 });
+
+    // Same champion wins from Player 1's seat: reign grows, side updates to 1.
+    const p1Win = await recordDuel(store, {
+      history: [rec()],
+      scores: [5, 2],
+      winner: 1,
+      winnerName: 'BOB',
+      loserName: 'DAN',
+      durationMs: 11_000,
+      now: 300,
+      currentCrown: p2Again.crown,
+    });
+    expect(p1Win.crown).toEqual({ name: 'BOB', reign: 3, since: 100, side: 1 });
+
+    // New champion as Player 2 resets the reign and stores side 2.
+    const newChamp = await recordDuel(store, {
+      history: [rec({ winner: 2, points: [0, 1] })],
+      scores: [1, 5],
+      winner: 2,
+      winnerName: 'eve',
+      loserName: 'bob',
+      durationMs: 9_000,
+      now: 400,
+      currentCrown: p1Win.crown,
+    });
+    expect(newChamp.crown).toEqual({ name: 'EVE', reign: 1, since: 400, side: 2 });
+
+    // Draws leave the Crown untouched.
+    const draw = await recordDuel(store, {
+      history: [],
+      scores: [3, 3],
+      winner: 3,
+      winnerName: 'eve',
+      loserName: 'bob',
+      durationMs: 1_000,
+      now: 500,
+      currentCrown: newChamp.crown,
+    });
+    expect(draw.crown).toEqual(newChamp.crown);
+    expect(await loadCrown(store)).toEqual({ name: 'EVE', reign: 1, since: 400, side: 2 });
   });
 });
 
