@@ -130,8 +130,8 @@ async function openDuel(page: Page): Promise<void> {
   await page.waitForSelector('[data-testid="arena-choose"]');
 }
 
-async function shot(page: Page, dir: string, name: string): Promise<void> {
-  await page.screenshot({ path: resolve(dir, `${name}.png`) });
+async function shot(page: Page, dir: string, name: string, options?: { animations?: 'disabled' | 'allow' }): Promise<void> {
+  await page.screenshot({ path: resolve(dir, `${name}.png`), ...options });
   console.log('  shot', name);
 }
 
@@ -187,6 +187,9 @@ async function captureShots(browser: Browser): Promise<void> {
     await stepUntilRevealElapsed(page, 240);
     await page.waitForTimeout(520);
     await shot(page, dir, '03-clash');
+    await stepUntilRevealElapsed(page, 530);
+    await page.waitForTimeout(160);
+    await shot(page, dir, '03b-clash-bounce');
     await finishReveal(page);
 
     // Round 2 (WIN): STRIKE interrupts CHARGE.
@@ -208,24 +211,35 @@ async function captureShots(browser: Browser): Promise<void> {
 
     // Round 4 (READ): EMBER's GUARD blocks the repeated STRIKE.
     await lockRound(page, ...DUEL_ROUNDS[3]);
-    await stepUntilRevealElapsed(page, 220);
-    await page.waitForTimeout(140);
+    await stepUntilRevealElapsed(page, 230);
+    await page.waitForTimeout(70);
     await shot(page, dir, '06a-read-shatter');
     await stepUntilRevealElapsed(page, 290);
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(100);
     await shot(page, dir, '06-read');
+    await stepUntilRevealElapsed(page, 440);
+    await shot(page, dir, '06b-read-fly');
+    await stepUntilRevealElapsed(page, 640);
+    await page.waitForTimeout(90);
+    await shot(page, dir, '06c-read-aftermath');
     await stepUntilRevealElapsed(page, 1120);
     await page.waitForTimeout(480);
-    await shot(page, dir, '06b-read-new-tell');
+    await shot(page, dir, '06d-read-new-tell');
     await finishReveal(page);
 
     // Round 5 (READ): NIMBUS's CHARGE breaks EMBER's armed GUARD, 5-2, match end.
+    // The winner celebration holds ~1.5 s; any key skips to the initials panel.
     await lockRound(page, ...DUEL_ROUNDS[4]);
     await stepUntilRevealElapsed(page, 300);
     await finishReveal(page);
-    await page.waitForSelector('[data-testid="duel-result"]', { timeout: 5000 });
+    await page.waitForSelector('[data-testid="match-celebration"]', { timeout: 6000 });
+    // Fast-forward CSS entrances and capture at once: the 1.5 s auto-advance timer is real time.
+    await shot(page, dir, '07-winner-celebration', { animations: 'disabled' });
+    // A non-character key skips the celebration and is harmless if it already advanced.
+    await page.keyboard.press('ShiftLeft');
+    await page.waitForSelector('[data-testid="duel-result"]', { timeout: 3000 });
     await page.waitForTimeout(650);
-    await shot(page, dir, '07-match-end');
+    await shot(page, dir, '08-match-end');
 
     await context.close();
   }
@@ -244,11 +258,11 @@ async function recordDuel(browser: Browser): Promise<void> {
   });
   const page = await context.newPage();
   await openDuel(page);
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(500);
   for (let i = 0; i < DUEL_ROUNDS.length; i += 1) {
     if (i > 0) await page.waitForSelector('[data-testid="arena-choose"]', { timeout: 8000 });
     const [p1Key, p2Key] = DUEL_ROUNDS[i]!;
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(650);
     await page.keyboard.press(p1Key);
     await page.waitForTimeout(420);
     await page.keyboard.press(p2Key);

@@ -1,8 +1,9 @@
-import type { Action } from '../game/types';
+import type { Action, MatchState } from '../game/types';
 import type { RevealPlan } from '../game/duel-presentation';
 import { fighterAt, verbParts } from '../game/duel-presentation';
 import { MOVE_VERBS } from '../game/rules';
 import { ActionIcon, BackIcon, CheckIcon, LockIcon } from './icons';
+import { Fighter } from './duel-fighters';
 import { cn } from '../lib/misc';
 
 /* -------------------------------------------------------------------------- */
@@ -152,10 +153,12 @@ export interface PlaqueProps {
   target: number;
   armed: Action | null;
   status: PlaqueStatus;
+  /** True when the flying +1/+2 has just landed on this plaque's score. */
+  pulse?: boolean;
 }
 
 /** One player's cream score card. Shows only public information: score, status and the standing TELL. */
-export function Plaque({ player, score, target, armed, status }: PlaqueProps) {
+export function Plaque({ player, score, target, armed, status, pulse = false }: PlaqueProps) {
   const fighter = fighterAt(player);
   const tone = fighter.tone;
   return (
@@ -163,6 +166,7 @@ export function Plaque({ player, score, target, armed, status }: PlaqueProps) {
       className={cn('pd-plaque', `pd-plaque--${tone}`)}
       aria-label={`${fighter.name}, ${fighter.player}, score ${score} of ${target}`}
       data-testid={`panel-${tone}`}
+      data-pulse={pulse ? 'true' : undefined}
     >
       <div className="pd-plaque__who">
         <span className="pd-plaque__left">
@@ -204,8 +208,9 @@ export function Plaque({ player, score, target, armed, status }: PlaqueProps) {
 /* -------------------------------------------------------------------------- */
 
 /**
- * Bottom reveal banner. READ carries exactly three things: the READ! stamp, the verb line and +2.
- * TELL mirrors it at a smaller scale; a normal win is a compact ribbon; a clash is two lines.
+ * Bottom reveal banner. READ carries two things: the READ! stamp and the verb line (the +2 flies
+ * separately from the impact to the winner's score). TELL mirrors it at a smaller scale;
+ * a normal win is a compact ribbon; a clash is two lines.
  */
 export function RevealBanner({ plan, className }: { plan: RevealPlan; className?: string }) {
   if (!plan.active || !plan.banner) return null;
@@ -218,7 +223,7 @@ export function RevealBanner({ plan, className }: { plan: RevealPlan; className?
         data-testid="reveal-banner"
         data-outcome={kind}
         role="group"
-        aria-label={`${plan.headline} ${plan.verbLine} ${plan.points}`}
+        aria-label={`${plan.headline} ${plan.verbLine}`}
       >
         <span className={cn('pd-banner__stamp', `pd-banner__stamp--${kind}`)} data-testid="banner-headline">
           {plan.headline}
@@ -229,9 +234,6 @@ export function RevealBanner({ plan, className }: { plan: RevealPlan; className?
           ) : (
             plan.verbLine
           )}
-        </span>
-        <span className="pd-banner__points" data-testid="banner-points">
-          {plan.points}
         </span>
       </div>
     );
@@ -357,43 +359,51 @@ export interface DuelBandProps {
   onPick: (player: 0 | 1, action: Action) => void;
 }
 
+/** Shared "LOCKED IN" panel shown on the lock beat and kept until impact lands. */
+function LockSign() {
+  return (
+    <div className="pd-lock" role="status" data-testid="lock-sign">
+      <span className="pd-lock__icon" aria-hidden="true">
+        <LockIcon className="h-7 w-7" />
+      </span>
+      <span className="pd-lock__text">
+        <b>LOCKED IN</b>
+        <small>Revealing…</small>
+      </span>
+    </div>
+  );
+}
+
 /**
  * The bottom paper dock. It reserves the same rectangle in every phase so characters never jump:
- * choosing shows the pads and verb cycle, the lock beat shows LOCKED IN, the reveal shows the banner.
+ * choosing shows the pads and verb cycle, the lock beat shows LOCKED IN, the windup keeps the
+ * LOCKED IN panel until impact, and from impact onward the reveal shows the banner.
  */
 export function DuelBand({ started, phase, plan, onPick }: DuelBandProps) {
-  if (phase === 'reveal' && plan.active) {
+  if (phase === 'reveal' && plan.active && plan.impact) {
     return (
       <section
-        className={cn('pd-band', 'pd-band--reveal', plan.banner && `pd-band--${plan.banner}`, plan.impact && 'is-armed')}
+        className={cn('pd-band', 'pd-band--reveal', plan.banner && `pd-band--${plan.banner}`, 'is-armed')}
         data-testid="duel-band"
         data-kind={plan.banner ?? undefined}
         aria-label="Round result"
       >
-        {plan.impact ? <RevealBanner plan={plan} /> : null}
+        <RevealBanner plan={plan} />
       </section>
     );
   }
 
   const padsDisabled = !started || phase !== 'choose';
+  // Locked beat and the short reveal windup both keep the LOCKED IN panel: the band is never empty.
+  const showLock = phase === 'locked' || (phase === 'reveal' && plan.active);
   return (
-    <section className="pd-band pd-band--choose" data-testid="duel-band" aria-label="Moves and rules">
+    <section
+      className={cn('pd-band', 'pd-band--choose', showLock && 'pd-band--locked')}
+      data-testid="duel-band"
+      aria-label={showLock ? 'Players locked in' : 'Moves and rules'}
+    >
       <DuelPad player={0} onPick={(action) => onPick(0, action)} disabled={padsDisabled} />
-      <div className="pd-band__center">
-        {phase === 'locked' ? (
-          <div className="pd-lock" role="status" data-testid="lock-sign">
-            <span className="pd-lock__icon" aria-hidden="true">
-              <LockIcon className="h-7 w-7" />
-            </span>
-            <span className="pd-lock__text">
-              <b>LOCKED IN</b>
-              <small>Revealing…</small>
-            </span>
-          </div>
-        ) : (
-          <VerbCycle />
-        )}
-      </div>
+      <div className="pd-band__center">{showLock ? <LockSign /> : <VerbCycle />}</div>
       <DuelPad player={1} onPick={(action) => onPick(1, action)} disabled={padsDisabled} />
     </section>
   );
@@ -440,6 +450,86 @@ export function ImpactSpark({ kind }: { kind: 'hit' | 'clash' }) {
         <circle cx="70" cy="70" r="19" fill={kind === 'clash' ? '#F0563F' : '#58B8FF'} stroke="#10284A" strokeWidth="7" />
         {kind === 'clash' ? <circle cx="70" cy="70" r="7" fill="#FFF8E8" /> : null}
       </svg>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*                         Flying score (+1 / +2)                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Large +1/+2 in the winner's color that starts at the impact point and flies to the winner's
+ * plaque score. CSS drives the path (see `.pd-fly`); the DOM only mounts it from impact onward.
+ */
+export function ScoreFly({ plan }: { plan: RevealPlan }) {
+  if (!plan.active || !plan.decisive || !plan.impact || !plan.points) return null;
+  const side = plan.winner === 1 ? 'p1' : 'p2';
+  return (
+    <div
+      className={cn('pd-fly', `pd-fly--${side}`)}
+      data-testid="score-fly"
+      data-points={plan.points}
+      data-player={side}
+      aria-hidden="true"
+    >
+      {plan.points}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*                           Match-end celebration                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Shown for ~1.5 s after the final hit (or until any key is pressed): the winner celebrating large
+ * with "NIMBUS WINS" / "EMBER WINS" and the loser small with X eyes. Then the initials panel appears.
+ */
+export function MatchCelebration({ state }: { state: MatchState }) {
+  const winnerSide = state.winner;
+  // Draws go straight to the initials panel (see MatchEnd); this screen is for a decisive winner only.
+  if (winnerSide !== 1 && winnerSide !== 2) return null;
+  const winnerIndex = (winnerSide === 2 ? 1 : 0) as 0 | 1;
+  const loserIndex = (winnerIndex === 0 ? 1 : 0) as 0 | 1;
+  const winner = fighterAt(winnerIndex);
+  const loser = fighterAt(loserIndex);
+  const wonPoints = state.scores[winnerIndex];
+  const lostPoints = state.scores[loserIndex];
+
+  return (
+    <div
+      className={cn('pd-screen', 'pd-celebrate', `pd-celebrate--${winner.tone}`)}
+      data-testid="match-celebration"
+      data-winner={winner.tone}
+      data-winner-name={winner.name}
+    >
+      <div className="pd-world">
+        <SkyLayer />
+        <div className="pd-celebrate__rays" aria-hidden="true" />
+        <main className="pd-celebrate__main">
+          <p className="pd-celebrate__kicker">
+            DUEL COMPLETE · {state.history.length} {state.history.length === 1 ? 'ROUND' : 'ROUNDS'} · {state.scores[0]}–{state.scores[1]}
+          </p>
+          <h1 className="pd-celebrate__title" data-testid="celebration-title">
+            {winner.name} WINS
+          </h1>
+          <p className="pd-celebrate__score">
+            {winner.player} · {wonPoints}–{lostPoints}
+          </p>
+          <div className="pd-celebrate__cast">
+            <div className="pd-celebrate__loser" data-testid="celebration-loser" aria-hidden="true">
+              <Fighter side={loser.side} pose="lost" label={`${loser.name} lost the match`} />
+            </div>
+            <div className="pd-celebrate__winner" data-testid="celebration-winner">
+              <Fighter side={winner.side} pose="win" label={`${winner.name} wins the match`} />
+            </div>
+          </div>
+          <p className="pd-celebrate__hint" data-testid="celebration-hint">
+            PRESS ANY KEY
+          </p>
+        </main>
+      </div>
     </div>
   );
 }

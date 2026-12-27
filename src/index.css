@@ -731,6 +731,25 @@ input {
   /* 36vw at 16:10 and wider; 58vh keeps the cast inside a shorter stage instead of climbing under the plaques. */
   --pd-fighter: clamp(340px, min(36vw, 58vh), 524px);
   --pd-fighter-inset: clamp(0px, 7.5vw, 108px);
+  /* Contact: the attacker crosses the gap so the two move props meet with a small paper overlap. */
+  --pd-lunge: calc(var(--pd-fighter) * 0.31);
+  --pd-lunge-press: calc(var(--pd-fighter) * 0.15);
+  --pd-contact-x: clamp(44px, 5.6vw, 80px);
+  /* Flying +1/+2: starts just above the contact point, lands on the winner's score digit. */
+  --pd-fly-x-p1: calc(clamp(14px, 2vw, 28px) + 12px + clamp(11px, 1.15vw, 17px) + clamp(56px, 6vw, 88px) * 0.272);
+  --pd-fly-x-p2: calc(
+    100vw - clamp(14px, 2vw, 28px) - clamp(300px, 33vw, 440px) + 4px + clamp(11px, 1.15vw, 17px) + clamp(56px, 6vw, 88px) * 0.272
+  );
+  --pd-fly-y: clamp(118px, 17.5vh, 176px);
+  --pd-fly-lift: clamp(36px, 5.4vh, 50px);
+  --pd-fly-start-y: calc(
+    100dvh - var(--pd-band-bottom) - var(--pd-band-h) - 6px - var(--pd-fighter) * 0.44 - var(--pd-fly-lift)
+  );
+  /* Match celebration */
+  --pd-cele-win: clamp(360px, 44vw, 620px);
+  --pd-cele-lose: clamp(170px, 21vw, 290px);
+  --pd-cele-pad: clamp(6px, 3vw, 56px);
+  --pd-cele-bottom: clamp(8px, 2vh, 24px);
   position: relative;
   z-index: 5;
   width: 100%;
@@ -1140,7 +1159,7 @@ input {
 
 .pd-plaque {
   position: relative;
-  width: clamp(300px, 33vw, 440px);
+  width: clamp(330px, 34.5vw, 452px);
   max-width: calc(50% - 6px);
   padding: clamp(9px, 0.92vw, 13px) clamp(11px, 1.15vw, 17px) clamp(10px, 1vw, 14px);
   background:
@@ -1216,6 +1235,8 @@ input {
 }
 
 .pd-plaque__score {
+  display: inline-block;
+  transform-origin: left center;
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: clamp(56px, 6vw, 88px);
   font-weight: 800;
@@ -1227,6 +1248,11 @@ input {
 
 .pd-plaque--p2 .pd-plaque__score {
   color: var(--pd-p2-deep);
+}
+
+/* Landing pop when the flying +1/+2 reaches the digit. */
+.pd-plaque[data-pulse='true'] .pd-plaque__score {
+  animation: pd-score-pop 0.38s cubic-bezier(0.2, 1.6, 0.4, 1) both;
 }
 
 .pd-pips {
@@ -1318,8 +1344,8 @@ input {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: clamp(5px, 0.5vw, 7px);
-  padding: clamp(3px, 0.35vw, 5px) clamp(7px, 0.7vw, 10px) clamp(3px, 0.35vw, 5px) clamp(4px, 0.42vw, 6px);
+  gap: clamp(6px, 0.55vw, 8px);
+  padding: clamp(4px, 0.4vw, 5px) clamp(8px, 0.8vw, 11px) clamp(4px, 0.4vw, 5px) clamp(5px, 0.45vw, 6px);
   border-radius: 12px;
   background: var(--pd-ink);
   color: var(--pd-paper);
@@ -1332,9 +1358,9 @@ input {
   flex: none;
   display: grid;
   place-items: center;
-  width: clamp(24px, 2vw, 29px);
-  height: clamp(24px, 2vw, 29px);
-  padding: 3px;
+  width: clamp(30px, 2.3vw, 34px);
+  height: clamp(30px, 2.3vw, 34px);
+  padding: 4px;
   border-radius: 8px;
   border: 2px solid rgba(16, 40, 74, 0.85);
 }
@@ -1370,17 +1396,17 @@ input {
 
 .pd-armed__text small {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: clamp(9px, 0.68vw, 9.5px);
+  font-size: clamp(11px, 0.85vw, 12px);
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   opacity: 0.82;
 }
 
 .pd-armed__text strong {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: clamp(11.5px, 0.95vw, 13px);
+  font-size: clamp(14px, 1.1vw, 15px);
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   color: #ffffff;
 }
 
@@ -1526,51 +1552,107 @@ input {
   animation: pd-brace 0.3s cubic-bezier(0.2, 1.2, 0.3, 1) both;
 }
 
-/* Move windup (same timing for every pick). */
-.pd-fighter[data-stance='windup'] .pd-fighter__move {
-  transform: translate(calc(var(--side) * -18px), 2px);
+/* Move stances (only on move poses; the planner sets them per seat during the reveal). */
+.pd-fighter[data-stance='windup']:is([data-pose='strike'], [data-pose='charge'], [data-pose='guard']) .pd-fighter__move {
+  transform: translate(calc(var(--side) * -20px), 2px);
 }
 
-.pd-fighter[data-stance='windup'] .pd-fighter__art {
+.pd-fighter[data-stance='windup']:is([data-pose='strike'], [data-pose='charge'], [data-pose='guard']) .pd-fighter__art {
   transform: rotate(calc(var(--side) * -6deg)) scale(1.02, 0.96);
 }
 
-/* Move impact. */
-.pd-fighter[data-stance='impact'][data-pose='strike'] .pd-fighter__move {
-  transform: translate(calc(var(--side) * 74px), -10px);
+/* Lunge: the attacker crosses the gap and physically meets the defender's move prop. Per-pose distance
+   makes strike, charge and guard all land with the same small paper overlap. */
+.pd-fighter[data-stance='lunge']:is([data-pose='strike'], [data-pose='charge'], [data-pose='guard']) .pd-fighter__move {
+  transform: translate(calc(var(--side) * var(--pd-lunge-pose, var(--pd-lunge))), -6px);
 }
 
-.pd-fighter[data-stance='impact'][data-pose='strike'] .pd-fighter__art {
-  transform: rotate(calc(var(--side) * 13deg));
+.pd-fighter[data-stance='lunge'][data-pose='strike'] {
+  --pd-lunge-pose: calc(var(--pd-fighter) * 0.285);
 }
 
-.pd-fighter[data-stance='impact'][data-pose='charge'] .pd-fighter__move {
-  transform: translate(calc(var(--side) * 48px), 6px);
+.pd-fighter[data-stance='lunge'][data-pose='charge'] {
+  --pd-lunge-pose: calc(var(--pd-fighter) * 0.31);
 }
 
-.pd-fighter[data-stance='impact'][data-pose='charge'] .pd-fighter__art {
+.pd-fighter[data-stance='lunge'][data-pose='guard'] {
+  --pd-lunge-pose: calc(var(--pd-fighter) * 0.345);
+}
+
+.pd-fighter[data-stance='lunge'][data-pose='strike'] .pd-fighter__art {
+  transform: rotate(calc(var(--side) * 13deg)) scale(1.04, 0.97);
+}
+
+.pd-fighter[data-stance='lunge'][data-pose='charge'] .pd-fighter__art {
   transform: rotate(calc(var(--side) * 9deg)) scale(1.06, 0.94);
 }
 
-.pd-fighter[data-stance='impact'][data-pose='guard'] .pd-fighter__move {
-  transform: translate(calc(var(--side) * 26px), 8px);
-}
-
-.pd-fighter[data-stance='impact'][data-pose='guard'] .pd-fighter__art {
+.pd-fighter[data-stance='lunge'][data-pose='guard'] .pd-fighter__art {
   transform: rotate(calc(var(--side) * 3deg)) scale(1.04, 0.95);
 }
 
-/* Round loss: knocked back, dizzy (never X eyes). */
+/* Brace: the defender holds their own move pose (prop stays full size and visible) through the hit-stop. */
+.pd-fighter[data-stance='brace']:is([data-pose='strike'], [data-pose='charge'], [data-pose='guard']) .pd-fighter__move {
+  transform: translate(calc(var(--side) * 12px), 3px);
+}
+
+.pd-fighter[data-stance='brace']:is([data-pose='strike'], [data-pose='charge'], [data-pose='guard']) .pd-fighter__art {
+  transform: rotate(calc(var(--side) * 4deg)) scale(1.02, 0.97);
+}
+
+/* Press: clash — both fighters push in so the identical props bump at the center. */
+.pd-fighter[data-stance='press']:is([data-pose='strike'], [data-pose='charge'], [data-pose='guard']) .pd-fighter__move {
+  transform: translate(calc(var(--side) * var(--pd-press-pose, var(--pd-lunge-press))), -4px);
+}
+
+.pd-fighter[data-stance='press'][data-pose='strike'] {
+  --pd-press-pose: calc(var(--pd-fighter) * 0.12);
+}
+
+.pd-fighter[data-stance='press'][data-pose='charge'] {
+  --pd-press-pose: calc(var(--pd-fighter) * 0.15);
+}
+
+.pd-fighter[data-stance='press'][data-pose='guard'] {
+  --pd-press-pose: calc(var(--pd-fighter) * 0.195);
+}
+
+.pd-fighter[data-stance='press'][data-pose='strike'] .pd-fighter__art {
+  transform: rotate(calc(var(--side) * 13deg)) scale(1.04, 0.97);
+}
+
+.pd-fighter[data-stance='press'][data-pose='charge'] .pd-fighter__art {
+  transform: rotate(calc(var(--side) * 9deg)) scale(1.06, 0.94);
+}
+
+.pd-fighter[data-stance='press'][data-pose='guard'] .pd-fighter__art {
+  transform: rotate(calc(var(--side) * 3deg)) scale(1.04, 0.95);
+}
+
+/* Round loss: knocked back after the freeze, dizzy (never X eyes). */
 .pd-fighter[data-pose='hit'] .pd-fighter__move {
-  transform: translate(calc(var(--side) * -38px), 4px);
+  transform: translate(calc(var(--side) * -56px), 6px);
 }
 
 .pd-fighter[data-pose='hit'] .pd-fighter__art {
-  transform: rotate(calc(var(--side) * -14deg)) scale(0.97, 1.02);
+  transform: rotate(calc(var(--side) * -15deg)) scale(0.97, 1.02);
 }
 
 .pd-fighter[data-pose='hit'] .pd-fighter__wobble {
   animation: pd-dizzy 0.9s ease-in-out infinite;
+}
+
+/* Clash bounce-back: both fighters recoil, surprised (never dizzy). */
+.pd-fighter[data-pose='bump'] .pd-fighter__move {
+  transform: translate(calc(var(--side) * -40px), 0);
+}
+
+.pd-fighter[data-pose='bump'] .pd-fighter__art {
+  transform: rotate(calc(var(--side) * -8deg)) scale(0.98, 1.02);
+}
+
+.pd-fighter[data-pose='bump'] .pd-fighter__wobble {
+  animation: pd-bump 0.42s ease-out both;
 }
 
 /* Round win: hop. */
@@ -1641,6 +1723,14 @@ input {
   transform: rotate(-48deg);
 }
 
+.pd-fighter[data-pose='bump'] .pd-arm-front {
+  transform: rotate(-72deg);
+}
+
+.pd-fighter[data-pose='bump'] .pd-arm-back {
+  transform: rotate(-36deg);
+}
+
 .pd-fighter[data-pose='win'] .pd-arm-front {
   transform: rotate(-118deg);
 }
@@ -1676,18 +1766,25 @@ input {
   filter: drop-shadow(0 0 16px rgba(22, 166, 106, 0.65));
 }
 
+/* Cracked losing move: knocked outward and up after the freeze (local -x reads as outward on both mirrored seats). */
+.pd-prop.pd-prop--knocked {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pd-prop-knock 0.56s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
 /* ---- On-character TELL token ---- */
 
 .pd-tell {
   --pd-tell-tilt: -8deg;
   position: absolute;
-  top: 6.2%;
-  left: -6%;
+  top: 8.4%;
+  left: -10%;
   z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   transform: rotate(var(--pd-tell-tilt));
   transform-origin: 50% 20%;
   pointer-events: none;
@@ -1696,13 +1793,13 @@ input {
 .pd-fighter--p2 .pd-tell {
   --pd-tell-tilt: 8deg;
   left: auto;
-  right: -6%;
+  right: -10%;
   transform-origin: 50% 20%;
 }
 
 /* During the winning celebration the token sits a touch lower so its halo clears the HUD plaque shadow. */
 .pd-fighter[data-pose='win'] .pd-tell {
-  top: 8.8%;
+  top: 10.8%;
 }
 
 .pd-tell--strike {
@@ -1724,16 +1821,16 @@ input {
   position: relative;
   display: grid;
   place-items: center;
-  width: clamp(86px, 7.6vw, 118px);
-  height: clamp(86px, 7.6vw, 118px);
+  width: clamp(130px, 11.4vw, 178px);
+  height: clamp(130px, 11.4vw, 178px);
   border-radius: 50%;
-  border: clamp(5px, 0.5vw, 7px) solid var(--pd-ink);
+  border: clamp(7px, 0.62vw, 9px) solid var(--pd-ink);
   background: rgb(var(--pd-tell-rgb));
   color: var(--pd-tell-fg);
   box-shadow:
-    0 0 0 9px rgba(var(--pd-tell-rgb), 0.4),
-    0 0 0 18px rgba(var(--pd-tell-rgb), 0.18),
-    6px 7px 0 rgba(16, 40, 74, 0.25);
+    0 0 0 clamp(10px, 0.88vw, 14px) rgba(var(--pd-tell-rgb), 0.4),
+    0 0 0 clamp(19px, 1.8vw, 28px) rgba(var(--pd-tell-rgb), 0.18),
+    clamp(6px, 0.55vw, 8px) clamp(7px, 0.7vw, 10px) 0 rgba(16, 40, 74, 0.25);
 }
 
 .pd-tell .pd-tell__icon {
@@ -1743,17 +1840,17 @@ input {
 
 .pd-tell__ribbon {
   display: inline-block;
-  padding: 5px 8px;
-  border-radius: 9px;
+  padding: 7px 9px;
+  border-radius: 11px;
   background: var(--pd-ink);
   color: var(--pd-paper);
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: clamp(11px, 0.93vw, 13.5px);
+  font-size: clamp(19px, 1.58vw, 24px);
   font-weight: 800;
-  letter-spacing: 0.08em;
-  line-height: 1.1;
+  letter-spacing: 0.05em;
+  line-height: 1.05;
   white-space: nowrap;
-  box-shadow: 3px 3px 0 rgba(16, 40, 74, 0.2);
+  box-shadow: 4px 4px 0 rgba(16, 40, 74, 0.22);
 }
 
 /* Armed: gentle breathing glow while the token waits on the character. */
@@ -1793,49 +1890,49 @@ input {
 
 .pd-tell__shards i {
   --a: 210deg;
-  --d: 72px;
+  --d: 96px;
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 23%;
-  height: 23%;
-  margin: -11.5% 0 0 -11.5%;
-  border-radius: 4px;
-  border: 3px solid var(--pd-ink);
+  width: 19%;
+  height: 19%;
+  margin: -9.5% 0 0 -9.5%;
+  border-radius: 5px;
+  border: 4px solid var(--pd-ink);
   background: #fffdf4;
   opacity: 0;
 }
 
 .pd-tell__shards i:nth-child(1) {
   --a: 210deg;
-  --d: clamp(54px, 5.2vw, 82px);
+  --d: clamp(76px, 7.3vw, 114px);
 }
 
 .pd-tell__shards i:nth-child(2) {
   --a: 270deg;
-  --d: clamp(64px, 6vw, 96px);
+  --d: clamp(88px, 8.3vw, 134px);
   background: rgb(var(--pd-tell-rgb));
 }
 
 .pd-tell__shards i:nth-child(3) {
   --a: 330deg;
-  --d: clamp(52px, 5vw, 78px);
+  --d: clamp(72px, 7vw, 110px);
 }
 
 .pd-tell__shards i:nth-child(4) {
   --a: 30deg;
-  --d: clamp(66px, 6.2vw, 98px);
+  --d: clamp(92px, 8.5vw, 136px);
   background: rgb(var(--pd-tell-rgb));
 }
 
 .pd-tell__shards i:nth-child(5) {
   --a: 90deg;
-  --d: clamp(56px, 5.4vw, 86px);
+  --d: clamp(78px, 7.5vw, 120px);
 }
 
 .pd-tell__shards i:nth-child(6) {
   --a: 150deg;
-  --d: clamp(62px, 5.8vw, 92px);
+  --d: clamp(86px, 8vw, 128px);
   background: rgb(var(--pd-tell-rgb));
 }
 
@@ -1851,8 +1948,8 @@ input {
 
 .pd-impact {
   position: absolute;
-  left: 50%;
-  top: 48%;
+  left: calc(50% + var(--pd-impact-dx, 0px));
+  top: calc(100% - var(--pd-fighter) * 0.44);
   width: clamp(96px, 9vw, 138px);
   aspect-ratio: 1;
   z-index: 9;
@@ -1870,6 +1967,15 @@ input {
 
 .pd-impact--clash {
   width: clamp(140px, 13vw, 196px);
+}
+
+/* Decisive contact lands beside the defender's prop, so the spark (and the flying score) sit there, not at dead center. */
+.pd-arena:has(.pd-fighter--p2:is([data-stance='brace'], [data-pose='hit'])) .pd-impact {
+  --pd-impact-dx: var(--pd-contact-x);
+}
+
+.pd-arena:has(.pd-fighter--p1:is([data-stance='brace'], [data-pose='hit'])) .pd-impact {
+  --pd-impact-dx: calc(var(--pd-contact-x) * -1);
 }
 
 .pd-intro {
@@ -2298,9 +2404,10 @@ input {
   gap: clamp(14px, 1.9vw, 30px);
 }
 
-/* READ! — by far the largest stamp on screen. */
+/* READ! — by far the largest stamp on screen. Stamp + verb sit centered as a pair (the +2 flies separately). */
 .pd-banner--read {
-  justify-content: flex-start;
+  justify-content: center;
+  gap: clamp(22px, 3vw, 52px);
 }
 
 .pd-banner__stamp {
@@ -2322,13 +2429,14 @@ input {
 }
 
 .pd-banner--read .pd-banner__verb {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: clamp(6px, 0.7vw, 12px);
-  font-size: clamp(28px, 3vw, 44px);
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: clamp(8px, 0.75vw, 14px);
+  font-size: clamp(30px, 3.2vw, 48px);
   font-weight: 800;
   line-height: 1;
   color: var(--pd-ink);
@@ -2341,27 +2449,10 @@ input {
   white-space: nowrap;
 }
 
-.pd-banner--read .pd-banner__points {
-  --pd-points-tilt: -5deg;
-  flex: none;
-  margin-left: auto;
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: clamp(52px, 5vw, 84px);
-  font-weight: 900;
-  line-height: 0.85;
-  letter-spacing: -0.02em;
-  color: var(--pd-rose);
-  -webkit-text-stroke: 3px var(--pd-ink);
-  paint-order: stroke fill;
-  text-shadow: 4px 4px 0 rgba(16, 40, 74, 0.28);
-  white-space: nowrap;
-  transform: rotate(var(--pd-points-tilt));
-  animation: pd-points-in 0.3s 0.08s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-}
-
 /* TELL! — clearly smaller than READ, ink stamp with a sky-blue shadow. */
 .pd-banner--tell {
-  justify-content: flex-start;
+  justify-content: center;
+  gap: clamp(20px, 2.6vw, 46px);
 }
 
 .pd-banner__stamp--tell {
@@ -2375,34 +2466,17 @@ input {
 }
 
 .pd-banner--tell .pd-banner__verb {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: clamp(6px, 0.65vw, 11px);
-  font-size: clamp(26px, 2.7vw, 40px);
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: clamp(7px, 0.68vw, 12px);
+  font-size: clamp(27px, 2.8vw, 42px);
   font-weight: 800;
   line-height: 1;
   color: var(--pd-ink);
-}
-
-.pd-banner--tell .pd-banner__points {
-  --pd-points-tilt: -4deg;
-  flex: none;
-  margin-left: auto;
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: clamp(44px, 4.2vw, 68px);
-  font-weight: 900;
-  line-height: 0.85;
-  letter-spacing: -0.02em;
-  color: var(--pd-rose);
-  -webkit-text-stroke: 2.5px var(--pd-ink);
-  paint-order: stroke fill;
-  text-shadow: 3px 3px 0 rgba(16, 40, 74, 0.26);
-  white-space: nowrap;
-  transform: rotate(var(--pd-points-tilt));
-  animation: pd-points-in 0.28s 0.06s cubic-bezier(0.2, 1.6, 0.4, 1) both;
 }
 
 /* Move chips inside the verb line. */
@@ -2532,6 +2606,245 @@ input {
 
 .pd-screen[data-shake='true'][data-outcome='READ'] .pd-world {
   animation: pd-shake-read 0.14s linear infinite;
+}
+
+/* ------------------------------- Flying score ----------------------------- */
+
+.pd-fly {
+  position: absolute;
+  left: calc(50% + var(--pd-fly-start-x, 0px));
+  top: var(--pd-fly-start-y);
+  z-index: 45;
+  pointer-events: none;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(66px, 6.8vw, 108px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  color: var(--fly-color);
+  -webkit-text-stroke: 6px var(--pd-ink);
+  paint-order: stroke fill;
+  text-shadow: 5px 6px 0 rgba(16, 40, 74, 0.28);
+  transform: translate(-50%, -50%);
+  animation: pd-score-fly 0.84s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.pd-fly--p1 {
+  --fly-color: #0c7fda;
+  --fly-dx: calc(var(--pd-fly-x-p1) - 50vw - var(--pd-fly-start-x, 0px));
+  --fly-dy: calc(var(--pd-fly-y) - var(--pd-fly-start-y));
+}
+
+.pd-fly--p2 {
+  --fly-color: #f0563f;
+  --fly-dx: calc(var(--pd-fly-x-p2) - 50vw - var(--pd-fly-start-x, 0px));
+  --fly-dy: calc(var(--pd-fly-y) - var(--pd-fly-start-y));
+}
+
+/* The decisive hit lands beside the defender's prop: start the token at the real meeting point. */
+.pd-world:has(.pd-fighter--p2:is([data-stance='brace'], [data-pose='hit'])) .pd-fly {
+  --pd-fly-start-x: var(--pd-contact-x);
+}
+
+.pd-world:has(.pd-fighter--p1:is([data-stance='brace'], [data-pose='hit'])) .pd-fly {
+  --pd-fly-start-x: calc(var(--pd-contact-x) * -1);
+}
+
+/* ----------------------------- Match celebration -------------------------- */
+
+.pd-celebrate {
+  --pd-cele-shadow: #58b8ff;
+  --pd-cele-deep: var(--pd-p1-deep);
+  --pd-cele-hi: #9be9ff;
+  --pd-cele-edge: rgba(88, 184, 255, 0.8);
+  --pd-cele-fade: rgba(88, 184, 255, 0);
+}
+
+.pd-celebrate--p2 {
+  --pd-cele-shadow: #ff8e72;
+  --pd-cele-deep: var(--pd-p2-deep);
+  --pd-cele-hi: #ffd2b8;
+  --pd-cele-edge: rgba(255, 142, 114, 0.84);
+  --pd-cele-fade: rgba(240, 86, 63, 0);
+}
+
+.pd-celebrate--draw {
+  --pd-cele-shadow: #58b8ff;
+  --pd-cele-deep: var(--pd-ink);
+  --pd-cele-hi: #ffe9c9;
+  --pd-cele-edge: rgba(155, 233, 255, 0.8);
+  --pd-cele-fade: rgba(155, 233, 255, 0);
+}
+
+/* Winner-colored paper sunburst behind the champion (pale blue for P1, coral + cream for P2). */
+.pd-celebrate__rays {
+  position: absolute;
+  z-index: 1;
+  width: clamp(680px, 74vw, 1140px);
+  aspect-ratio: 1;
+  right: calc(var(--pd-cele-pad) + var(--pd-cele-win) / 2 - clamp(340px, 37vw, 570px));
+  top: calc(100% - var(--pd-cele-bottom) - var(--pd-cele-win) / 2 - clamp(340px, 37vw, 570px));
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(from -4deg at 50% 50%, rgba(255, 253, 244, 0.95) 0deg 5.5deg, rgba(255, 253, 244, 0) 5.5deg 15deg),
+    radial-gradient(circle at 50% 50%, rgba(255, 253, 244, 0.98) 0%, var(--pd-cele-hi) 28%, var(--pd-cele-edge) 50%, var(--pd-cele-fade) 70%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.3) 0%, #000 18%, #000 40%, rgba(0, 0, 0, 0.5) 64%, transparent 80%);
+  mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.3) 0%, #000 18%, #000 40%, rgba(0, 0, 0, 0.5) 64%, transparent 80%);
+  pointer-events: none;
+  animation: pd-rays-spin 70s linear infinite;
+}
+
+.pd-celebrate--p2 .pd-celebrate__rays {
+  right: auto;
+  left: calc(var(--pd-cele-pad) + var(--pd-cele-win) / 2 - clamp(340px, 37vw, 570px));
+}
+
+.pd-celebrate--draw .pd-celebrate__rays {
+  right: auto;
+  left: calc(50% - clamp(340px, 37vw, 570px));
+}
+
+.pd-celebrate__main {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(16px, 3.4vh, 34px) 20px clamp(14px, 2.4vh, 24px);
+  text-align: center;
+  pointer-events: none;
+}
+
+.pd-celebrate__kicker {
+  position: relative;
+  z-index: 4;
+  margin: 0;
+  padding: 6px 16px 7px;
+  border-radius: 999px;
+  background: var(--pd-ink);
+  color: var(--pd-paper);
+  border: 3px solid var(--pd-ink);
+  box-shadow: 0 4px 0 rgba(16, 40, 74, 0.24);
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(13px, 1.2vw, 18px);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
+  white-space: nowrap;
+  animation: pd-celebrate-rise 0.4s cubic-bezier(0.2, 1.2, 0.3, 1) both;
+}
+
+.pd-celebrate__title {
+  position: relative;
+  z-index: 4;
+  display: inline-block;
+  margin: clamp(10px, 1.6vh, 16px) 0 0;
+  padding: clamp(6px, 0.9vh, 12px) clamp(22px, 2.6vw, 46px) clamp(10px, 1.4vh, 18px);
+  background:
+    radial-gradient(rgba(16, 40, 74, 0.04) 1px, transparent 1.2px) 0 0 / 14px 14px,
+    var(--pd-panel);
+  border: clamp(4px, 0.38vw, 6px) solid var(--pd-ink);
+  border-radius: clamp(22px, 2.4vw, 36px);
+  box-shadow: clamp(7px, 0.7vw, 11px) clamp(7px, 0.7vw, 11px) 0 rgba(16, 40, 74, 0.22);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(64px, 8.6vw, 140px);
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  color: var(--pd-ink);
+  text-shadow: 0.055em 0.055em 0 var(--pd-cele-shadow);
+  white-space: nowrap;
+  transform: rotate(-1.4deg);
+  animation: pd-celebrate-in 0.46s cubic-bezier(0.2, 1.35, 0.3, 1) both;
+}
+
+.pd-celebrate__score {
+  position: relative;
+  z-index: 4;
+  margin: clamp(12px, 1.8vh, 18px) 0 0;
+  padding: 6px 16px 7px;
+  border-radius: 999px;
+  background: var(--pd-panel);
+  border: 3px solid var(--pd-ink);
+  box-shadow: 4px 4px 0 rgba(16, 40, 74, 0.22);
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(13px, 1.2vw, 18px);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
+  color: var(--pd-cele-deep);
+  white-space: nowrap;
+  animation: pd-celebrate-rise 0.4s 0.1s cubic-bezier(0.2, 1.2, 0.3, 1) both;
+}
+
+.pd-celebrate__cast {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.pd-celebrate__winner,
+.pd-celebrate__loser {
+  position: absolute;
+  aspect-ratio: 1 / 1;
+}
+
+.pd-celebrate__winner {
+  right: var(--pd-cele-pad);
+  bottom: var(--pd-cele-bottom);
+  width: var(--pd-cele-win);
+  z-index: 3;
+  animation: pd-celebrate-pop 0.52s cubic-bezier(0.2, 1.4, 0.3, 1) both;
+}
+
+.pd-celebrate__loser {
+  left: clamp(8px, 2.6vw, 48px);
+  bottom: clamp(10px, 2.4vh, 28px);
+  width: var(--pd-cele-lose);
+  z-index: 2;
+  opacity: 0.96;
+  animation: pd-celebrate-rise 0.44s 0.12s cubic-bezier(0.2, 1.2, 0.3, 1) both;
+}
+
+.pd-celebrate--p2 .pd-celebrate__winner {
+  right: auto;
+  left: var(--pd-cele-pad);
+}
+
+.pd-celebrate--p2 .pd-celebrate__loser {
+  left: auto;
+  right: clamp(8px, 2.6vw, 48px);
+}
+
+.pd-celebrate__winner .pd-fighter,
+.pd-celebrate__loser .pd-fighter {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pd-celebrate__hint {
+  position: relative;
+  z-index: 4;
+  margin: auto 0 0;
+  padding: 9px 22px 10px;
+  border-radius: 999px;
+  background: var(--pd-panel);
+  border: 3px solid var(--pd-ink);
+  box-shadow: 0 5px 0 rgba(16, 40, 74, 0.24);
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(15px, 1.35vw, 20px);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  line-height: 1.1;
+  color: var(--pd-ink);
+  white-space: nowrap;
+  animation: pulse-soft 1.2s ease-in-out infinite;
 }
 
 /* ------------------------------ Result screen ----------------------------- */
@@ -3101,6 +3414,18 @@ input {
   }
 }
 
+@keyframes pd-bump {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  45% {
+    transform: translateY(-10px) rotate(calc(var(--side) * 1.8deg));
+  }
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
 @keyframes pd-hop {
   0%,
   100% {
@@ -3145,21 +3470,36 @@ input {
   }
 }
 
+@keyframes pd-prop-knock {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(10px, -12px) rotate(8deg) scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-120px, -95px) rotate(-48deg) scale(0.7);
+  }
+}
+
 @keyframes pd-tell-glow {
   0%,
   100% {
     filter: brightness(1);
     box-shadow:
-      0 0 0 8px rgba(var(--pd-tell-rgb), 0.34),
-      0 0 0 16px rgba(var(--pd-tell-rgb), 0.14),
-      6px 7px 0 rgba(16, 40, 74, 0.25);
+      0 0 0 12px rgba(var(--pd-tell-rgb), 0.34),
+      0 0 0 24px rgba(var(--pd-tell-rgb), 0.14),
+      8px 10px 0 rgba(16, 40, 74, 0.25);
   }
   50% {
     filter: brightness(1.08);
     box-shadow:
-      0 0 0 13px rgba(var(--pd-tell-rgb), 0.48),
-      0 0 0 28px rgba(var(--pd-tell-rgb), 0.2),
-      6px 7px 0 rgba(16, 40, 74, 0.25);
+      0 0 0 17px rgba(var(--pd-tell-rgb), 0.46),
+      0 0 0 30px rgba(var(--pd-tell-rgb), 0.18),
+      8px 10px 0 rgba(16, 40, 74, 0.25);
   }
 }
 
@@ -3168,27 +3508,27 @@ input {
     filter: brightness(1);
     transform: scale(0.86);
     box-shadow:
-      0 0 0 6px rgba(var(--pd-tell-rgb), 0.35),
-      0 0 0 12px rgba(var(--pd-tell-rgb), 0.16),
-      6px 7px 0 rgba(16, 40, 74, 0.25);
+      0 0 0 8px rgba(var(--pd-tell-rgb), 0.35),
+      0 0 0 16px rgba(var(--pd-tell-rgb), 0.16),
+      8px 10px 0 rgba(16, 40, 74, 0.25);
   }
   45% {
     filter: brightness(1.18);
     transform: scale(1.14);
     box-shadow:
-      0 0 0 22px rgba(var(--pd-tell-rgb), 0.5),
-      0 0 0 46px rgba(var(--pd-tell-rgb), 0.22),
-      0 0 60px rgba(var(--pd-tell-rgb), 0.75),
-      6px 7px 0 rgba(16, 40, 74, 0.25);
+      0 0 0 28px rgba(var(--pd-tell-rgb), 0.5),
+      0 0 0 56px rgba(var(--pd-tell-rgb), 0.22),
+      0 0 64px rgba(var(--pd-tell-rgb), 0.75),
+      8px 10px 0 rgba(16, 40, 74, 0.25);
   }
   100% {
     filter: brightness(1.02);
     transform: scale(1);
     box-shadow:
-      0 0 0 11px rgba(var(--pd-tell-rgb), 0.45),
-      0 0 0 22px rgba(var(--pd-tell-rgb), 0.2),
-      0 0 26px rgba(var(--pd-tell-rgb), 0.35),
-      6px 7px 0 rgba(16, 40, 74, 0.25);
+      0 0 0 15px rgba(var(--pd-tell-rgb), 0.45),
+      0 0 0 28px rgba(var(--pd-tell-rgb), 0.2),
+      0 0 32px rgba(var(--pd-tell-rgb), 0.32),
+      8px 10px 0 rgba(16, 40, 74, 0.25);
   }
 }
 
@@ -3211,25 +3551,25 @@ input {
   0% {
     filter: brightness(1.15);
     box-shadow:
-      0 0 0 4px rgba(var(--pd-tell-rgb), 0.5),
-      0 0 0 8px rgba(var(--pd-tell-rgb), 0.26),
-      6px 7px 0 rgba(16, 40, 74, 0.25);
+      0 0 0 6px rgba(var(--pd-tell-rgb), 0.5),
+      0 0 0 12px rgba(var(--pd-tell-rgb), 0.26),
+      8px 10px 0 rgba(16, 40, 74, 0.25);
   }
   45% {
     filter: brightness(1.1);
     box-shadow:
-      0 0 0 26px rgba(var(--pd-tell-rgb), 0.48),
-      0 0 0 54px rgba(var(--pd-tell-rgb), 0.18),
-      0 0 70px rgba(var(--pd-tell-rgb), 0.8),
-      6px 7px 0 rgba(16, 40, 74, 0.25);
+      0 0 0 30px rgba(var(--pd-tell-rgb), 0.48),
+      0 0 0 64px rgba(var(--pd-tell-rgb), 0.18),
+      0 0 84px rgba(var(--pd-tell-rgb), 0.8),
+      8px 10px 0 rgba(16, 40, 74, 0.25);
   }
   100% {
     filter: brightness(1);
     box-shadow:
-      0 0 0 9px rgba(var(--pd-tell-rgb), 0.4),
-      0 0 0 18px rgba(var(--pd-tell-rgb), 0.18),
-      0 0 24px rgba(var(--pd-tell-rgb), 0.4),
-      6px 7px 0 rgba(16, 40, 74, 0.25);
+      0 0 0 13px rgba(var(--pd-tell-rgb), 0.4),
+      0 0 0 26px rgba(var(--pd-tell-rgb), 0.18),
+      0 0 30px rgba(var(--pd-tell-rgb), 0.36),
+      8px 10px 0 rgba(16, 40, 74, 0.25);
   }
 }
 
@@ -3241,9 +3581,9 @@ input {
     border-color: var(--pd-ink);
     color: var(--pd-tell-fg);
     box-shadow:
-      0 0 0 9px rgba(var(--pd-tell-rgb), 0.4),
-      0 0 0 18px rgba(var(--pd-tell-rgb), 0.18),
-      6px 7px 0 rgba(16, 40, 74, 0.25);
+      0 0 0 12px rgba(var(--pd-tell-rgb), 0.4),
+      0 0 0 24px rgba(var(--pd-tell-rgb), 0.18),
+      8px 10px 0 rgba(16, 40, 74, 0.25);
   }
   20% {
     transform: translate(-5px, 2px) rotate(-5deg) scale(1.06);
@@ -3261,9 +3601,9 @@ input {
     border-color: rgba(16, 40, 74, 0);
     color: rgba(16, 40, 74, 0);
     box-shadow:
-      0 0 0 26px rgba(var(--pd-tell-rgb), 0),
-      0 0 0 46px rgba(var(--pd-tell-rgb), 0),
-      6px 7px 0 rgba(16, 40, 74, 0);
+      0 0 0 30px rgba(var(--pd-tell-rgb), 0),
+      0 0 0 56px rgba(var(--pd-tell-rgb), 0),
+      8px 10px 0 rgba(16, 40, 74, 0);
   }
 }
 
@@ -3343,18 +3683,86 @@ input {
   }
 }
 
-@keyframes pd-points-in {
+@keyframes pd-score-fly {
   0% {
     opacity: 0;
-    transform: rotate(var(--pd-points-tilt)) scale(0.3);
+    transform: translate(-50%, -50%) scale(0.35) rotate(-10deg);
   }
-  70% {
+  12% {
     opacity: 1;
-    transform: rotate(var(--pd-points-tilt)) scale(1.14);
+    transform: translate(-50%, -50%) scale(1.28) rotate(4deg);
+  }
+  24% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  38% {
+    opacity: 1;
+    transform: translate(-50%, calc(-50% - 8px)) scale(1.02) rotate(-2deg);
+  }
+  52% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.04) rotate(0deg);
+  }
+  86% {
+    opacity: 0.96;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--fly-dx) - 50%), calc(var(--fly-dy) - 50%)) scale(0.62) rotate(0deg);
+  }
+}
+
+@keyframes pd-score-pop {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  35% {
+    transform: scale(1.3) rotate(-3deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes pd-celebrate-in {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.86) rotate(-4.5deg);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.03) rotate(-1.1deg);
   }
   100% {
     opacity: 1;
-    transform: rotate(var(--pd-points-tilt)) scale(1);
+    transform: translateY(0) scale(1) rotate(-1.4deg);
+  }
+}
+
+@keyframes pd-celebrate-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(34px) scale(0.82);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pd-celebrate-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -3497,8 +3905,17 @@ input {
     font-size: clamp(72px, 14vw, 140px);
   }
 
+  .pd-banner--read .pd-banner__verb,
+  .pd-banner--tell .pd-banner__verb {
+    flex-wrap: wrap;
+  }
+
   .pd-band--reveal {
     padding: 0 16px;
+  }
+
+  .pd-celebrate__title {
+    font-size: clamp(48px, 11vw, 120px);
   }
 }
 
@@ -3515,12 +3932,12 @@ input {
     flex: 1 1 auto;
   }
 
-  .pd-banner--read .pd-banner__points,
-  .pd-banner--tell .pd-banner__points {
-    margin-left: 0;
-  }
-
   .pd-result__fighter {
     width: clamp(170px, 36vw, 240px);
+  }
+
+  .pd-celebrate {
+    --pd-cele-win: clamp(260px, 62vw, 420px);
+    --pd-cele-lose: clamp(120px, 30vw, 200px);
   }
 }

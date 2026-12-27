@@ -15,7 +15,7 @@ import type { BoothStore } from '../store/idb';
 import { recordDuel } from '../store/booth';
 import { initialsOr, sanitizeName, type Crown, type Settings } from '../store/types';
 import { Fighter } from '../components/duel-fighters';
-import { DuelBand, DuelIntro, DuelTopbar, ImpactSpark, Plaque, SkyLayer, type PlaqueStatus } from '../components/duel-paper';
+import { DuelBand, DuelIntro, DuelTopbar, ImpactSpark, MatchCelebration, Plaque, ScoreFly, SkyLayer, type PlaqueStatus } from '../components/duel-paper';
 import { CheckIcon, CrownIcon, TrophyIcon } from '../components/icons';
 import { cn, formatClock, formatSecs, isTypingTarget } from '../lib/misc';
 import { sfx } from '../audio/sfx';
@@ -157,7 +157,7 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
   /* --------------------------------- view --------------------------------- */
   if (state.phase === 'ended') {
     return (
-      <DuelResult
+      <MatchEnd
         key={nonce}
         state={state}
         store={store}
@@ -201,7 +201,11 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
       : state.phase === 'reveal' && plan.active
         ? plan.pose
         : ['idle', 'idle'];
-  const stance = state.phase === 'reveal' && plan.active ? plan.stance : null;
+  const inReveal = state.phase === 'reveal' && plan.active;
+  const stances = inReveal ? plan.stances : ([null, null] as [null, null]);
+  const knocked = inReveal ? plan.knocked : ([null, null] as [null, null]);
+  const pulseP1 = inReveal && plan.scorePop && plan.winner === 1;
+  const pulseP2 = inReveal && plan.scorePop && plan.winner === 2;
   const outcome = state.phase === 'reveal' && state.lastOutcome ? state.lastOutcome : null;
 
   const timeline = state.phase === 'reveal' ? state.config.revealMs - state.revealLeftMs : 0;
@@ -254,6 +258,7 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
             target={state.config.target}
             armed={armedForPlaque(tokens, 0)}
             status={statusFor(0)}
+            pulse={pulseP1}
           />
           <Plaque
             player={1}
@@ -261,6 +266,7 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
             target={state.config.target}
             armed={armedForPlaque(tokens, 1)}
             status={statusFor(1)}
+            pulse={pulseP2}
           />
         </div>
 
@@ -275,14 +281,16 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
             <Fighter
               side="p1"
               pose={poses[0]}
-              stance={stance}
+              stance={stances[0]}
+              knockedAction={knocked[0]}
               tokens={tokens.filter((t) => t.player === 0)}
               testId="fighter-p1"
             />
             <Fighter
               side="p2"
               pose={poses[1]}
-              stance={stance}
+              stance={stances[1]}
+              knockedAction={knocked[1]}
               tokens={tokens.filter((t) => t.player === 1)}
               testId="fighter-p2"
             />
@@ -303,6 +311,7 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
         </main>
 
         <DuelBand started={started} phase={state.phase} plan={plan} onPick={chooseAction} />
+        <ScoreFly plan={plan} />
 
         <p className="sr-only" aria-live="assertive" data-testid="duel-announcer">
           {announcement}
@@ -316,7 +325,41 @@ export function DuelScreen({ store, bus, settings, crown, refreshData, onMenu, o
 /*                               Result screen                                */
 /* -------------------------------------------------------------------------- */
 
-interface DuelResultProps {
+/** How long the winner's full-screen celebration holds before the initials panel appears. */
+export const CELEBRATION_MS = 1500;
+
+/**
+ * After the final hit: show the winner celebrating large for ~1.5 s (any key or tap skips it), then
+ * hand over to the initials panel. Draws go straight to the result panel.
+ */
+export function MatchEnd(props: DuelResultProps) {
+  const decisive = props.state.winner === 1 || props.state.winner === 2;
+  const [celebrating, setCelebrating] = useState(decisive);
+
+  useEffect(() => {
+    if (!decisive || !celebrating) return undefined;
+    const timer = window.setTimeout(() => setCelebrating(false), CELEBRATION_MS);
+    const skip = (e: Event) => {
+      if (e.type === 'keydown' && (e as KeyboardEvent).repeat) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+      setCelebrating(false);
+    };
+    window.addEventListener('keydown', skip, true);
+    window.addEventListener('pointerdown', skip, true);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', skip, true);
+      window.removeEventListener('pointerdown', skip, true);
+    };
+  }, [decisive, celebrating]);
+
+  if (celebrating) return <MatchCelebration state={props.state} />;
+  return <DuelResult {...props} />;
+}
+
+export interface DuelResultProps {
   state: MatchState;
   store: BoothStore;
   bus: LiveBus;

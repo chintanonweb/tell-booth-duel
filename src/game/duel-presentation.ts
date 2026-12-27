@@ -7,10 +7,31 @@ import { MOVE_VERBS, verbSentence } from './rules';
  * so the choreography is seek-safe (any reveal frame can be derived from revealLeftMs alone).
  */
 
-export type FighterPose = 'idle' | 'locked' | 'strike' | 'charge' | 'guard' | 'hit' | 'win' | 'lost';
+export type FighterPose =
+  | 'idle'
+  | 'locked'
+  | 'strike'
+  | 'charge'
+  | 'guard'
+  | 'hit'
+  | 'bump'
+  | 'win'
+  | 'lost';
 
-/** Face variants. X eyes are reserved for `lost` — the final match loss only. */
-export type FighterFace = 'calm' | 'focused' | 'fierce' | 'dizzy' | 'happy' | 'x';
+/**
+ * Face variants. X eyes are reserved for `lost` (the final match loss) and dizzy spirals for `hit`
+ * (the round loser) only. A clash bounce uses `surprised`, never dizzy.
+ */
+export type FighterFace = 'calm' | 'focused' | 'fierce' | 'dizzy' | 'surprised' | 'happy' | 'x';
+
+/**
+ * Move-pose body stance.
+ * - windup: pulled back before the lunge
+ * - lunge: the attacker crosses the gap and meets the rival at impact
+ * - brace: the defender holds their own move pose through the hit-stop
+ * - press: both clash fighters push in to bump props at the center
+ */
+export type FighterStance = 'windup' | 'lunge' | 'brace' | 'press';
 
 export type RevealBannerKind = 'read' | 'tell' | 'win' | 'clash';
 export type RevealFlash = 'none' | 'read' | 'tell';
@@ -70,8 +91,10 @@ export function poseForAction(action: Action): FighterPose {
 }
 
 /**
- * Face for a pose. Only `lost` (the final match loss) gets X eyes.
- * A round loss uses the `hit` pose with dizzy spiral eyes.
+ * Face for a pose.
+ * - `lost` (final match loss) gets X eyes.
+ * - `hit` (round loser) gets dizzy spirals.
+ * - `bump` (clash bounce-back) gets a surprised face — dizzy faces are for the round loser only.
  */
 export function faceForPose(pose: FighterPose): FighterFace {
   switch (pose) {
@@ -85,6 +108,8 @@ export function faceForPose(pose: FighterPose): FighterFace {
       return 'fierce';
     case 'hit':
       return 'dizzy';
+    case 'bump':
+      return 'surprised';
     case 'win':
       return 'happy';
     case 'lost':
@@ -104,11 +129,11 @@ export function getDuelPoses(state: MatchState): [FighterPose, FighterPose] {
 }
 
 export interface RevealTiming {
-  /** Impact lands (both moves act out, hit spark, READ/TELL hit-stop starts). */
+  /** Impact lands (hit-stop / freeze starts; attacker reaches the rival). */
   impactMs: number;
-  /** Hit-stop ends; slow-motion aftermath begins. */
+  /** Hit-stop ends; the loser is knocked back and the losing move is cracked away. */
   freezeEndMs: number;
-  /** Aftermath ends (clash settles here). */
+  /** Aftermath ends (a clash settles here). */
   releaseEndMs: number;
   /** New armed TELL token lands on the winner. Null for a clash. */
   tellMs: number | null;
@@ -125,7 +150,13 @@ export const REVEAL_TIMINGS: Record<RoundOutcome, RevealTiming> = {
   CLASH: { impactMs: 150, freezeEndMs: 340, releaseEndMs: 620, tellMs: null },
 };
 
-/** How long a cleared armed-token icon stays visible while it shatters. */
+/** The attacker starts lunging this many ms before impact so contact lands on the hit-stop. */
+export const CONTACT_LEAD_MS = 90;
+
+/** The flying +1/+2 starts at impact and lands on the winner's score about this long after it. */
+export const SCORE_POP_DELAY_MS = 780;
+
+/** How long a cleared or knocked-away prop stays on screen while it breaks and flies off. */
 export const TELL_SHATTER_MS = 460;
 
 export interface ArmedTokenView {
@@ -148,10 +179,17 @@ export interface RevealPlan {
   banner: RevealBannerKind | null;
   headline: string;
   verbLine: string;
+  /** Points for the flying score (+1/+2). Never rendered inside the banner. */
   points: string;
   relation: string;
   pose: [FighterPose, FighterPose];
-  stance: 'windup' | 'impact';
+  /** Body stance for each seat while in a move pose (windup/lunge/brace/press), else null. */
+  stances: [FighterStance | null, FighterStance | null];
+  /**
+   * Move prop knocked/cracked away after the freeze, per seat. Kept null through the whole freeze so
+   * both played moves stay visible on the characters until the hit-stop ends.
+   */
+  knocked: [Action | null, Action | null];
   impact: boolean;
   frozen: boolean;
   released: boolean;
@@ -160,6 +198,10 @@ export interface RevealPlan {
   shake: boolean;
   impactSpark: boolean;
   clashSpark: boolean;
+  /** True from impact onward for a decisive round: the +1/+2 score token is flying. */
+  scoreFly: boolean;
+  /** True once the flying score reaches the winner's plaque (triggers the score pop). */
+  scorePop: boolean;
   tokens: ArmedTokenView[];
 }
 
@@ -177,7 +219,8 @@ const IDLE_PLAN: RevealPlan = {
   points: '',
   relation: '',
   pose: ['idle', 'idle'],
-  stance: 'windup',
+  stances: [null, null],
+  knocked: [null, null],
   impact: false,
   frozen: false,
   released: false,
@@ -186,6 +229,8 @@ const IDLE_PLAN: RevealPlan = {
   shake: false,
   impactSpark: false,
   clashSpark: false,
+  scoreFly: false,
+  scorePop: false,
   tokens: [],
 };
 
@@ -195,6 +240,10 @@ const BANNER_FOR: Record<RoundOutcome, RevealBannerKind> = {
   WIN: 'win',
   CLASH: 'clash',
 };
+
+function seatPair<T>(winnerSeat: 0 | 1, winnerValue: T, loserValue: T): [T, T] {
+  return winnerSeat === 0 ? [winnerValue, loserValue] : [loserValue, winnerValue];
+}
 
 /**
  * Derive the whole reveal frame from engine state.
@@ -214,29 +263,61 @@ export function getRevealPlan(state: MatchState): RevealPlan {
   const total = Math.max(0, state.config.revealMs);
   const elapsed = Math.min(total, Math.max(0, total - state.revealLeftMs));
 
+  const lungeAt = Math.max(0, timing.impactMs - CONTACT_LEAD_MS);
   const impact = elapsed >= timing.impactMs;
   const frozen = impact && elapsed < timing.freezeEndMs;
   const released = elapsed >= timing.freezeEndMs;
   const settled = timing.tellMs !== null ? elapsed >= timing.tellMs : elapsed >= timing.releaseEndMs;
-  const stance: 'windup' | 'impact' = impact ? 'impact' : 'windup';
 
-  /* ------------------------------ poses ------------------------------- */
+  /* --------------------------- poses and stances -------------------------- */
   let pose: [FighterPose, FighterPose];
+  let stances: [FighterStance | null, FighterStance | null];
+  const knocked: [Action | null, Action | null] = [null, null];
+
   if (!decisive) {
-    if (impact) {
-      pose = ['hit', 'hit'];
-    } else {
-      const movePose = poseForAction(rec.p1);
+    // Clash: both act out the same move and push in until the props bump, then both bounce back.
+    const movePose = poseForAction(rec.p1);
+    if (!impact) {
+      const stance: FighterStance = elapsed >= lungeAt ? 'press' : 'windup';
       pose = [movePose, movePose];
+      stances = [stance, stance];
+    } else if (!released) {
+      // Hit-stop: both moves stay on the characters, props touching at the center.
+      pose = [movePose, movePose];
+      stances = ['press', 'press'];
+    } else {
+      // Bounce back with a surprised face (never dizzy — dizzy is for the round loser only).
+      pose = ['bump', 'bump'];
+      stances = [null, null];
+      knocked[0] = rec.p1;
+      knocked[1] = rec.p2;
     }
   } else {
     const winnerSeat = (rec.winner - 1) as 0 | 1;
+    const loserSeat = (winnerSeat === 0 ? 1 : 0) as 0 | 1;
     const winPose = poseForAction(winnerAction as Action);
     const losePose = poseForAction(loserAction as Action);
-    const windup: [FighterPose, FighterPose] = winnerSeat === 0 ? [winPose, losePose] : [losePose, winPose];
-    const landing: [FighterPose, FighterPose] = winnerSeat === 0 ? [winPose, 'hit'] : ['hit', winPose];
-    const finale: [FighterPose, FighterPose] = winnerSeat === 0 ? ['win', 'hit'] : ['hit', 'win'];
-    pose = !impact ? windup : timing.tellMs !== null && elapsed >= timing.tellMs ? finale : landing;
+
+    if (!impact) {
+      // Windup: both moves are shown; the attacker starts moving just before impact.
+      const attackerStance: FighterStance = elapsed >= lungeAt ? 'lunge' : 'windup';
+      pose = seatPair(winnerSeat, winPose, losePose);
+      stances = seatPair<FighterStance | null>(winnerSeat, attackerStance, 'windup');
+    } else if (!released) {
+      // Hit-stop: attacker has crossed the gap and meets the defender; both moves stay visible.
+      pose = seatPair(winnerSeat, winPose, losePose);
+      stances = seatPair<FighterStance | null>(winnerSeat, 'lunge', 'brace');
+    } else if (!settled) {
+      // Release: the loser is knocked back, their move cracks away; the winner holds the attack.
+      pose = seatPair(winnerSeat, winPose, 'hit');
+      stances = seatPair<FighterStance | null>(winnerSeat, 'lunge', null);
+      knocked[loserSeat] = loserAction;
+    } else {
+      // Settle: the winner celebrates and the new armed TELL token lands.
+      pose = seatPair(winnerSeat, 'win', 'hit');
+      stances = [null, null];
+      knocked[loserSeat] = loserAction;
+    }
   }
 
   /* ------------------------------- copy ------------------------------- */
@@ -314,7 +395,8 @@ export function getRevealPlan(state: MatchState): RevealPlan {
     points,
     relation,
     pose,
-    stance,
+    stances,
+    knocked,
     impact,
     frozen,
     released,
@@ -323,6 +405,8 @@ export function getRevealPlan(state: MatchState): RevealPlan {
     shake,
     impactSpark: frozen && decisive,
     clashSpark: frozen && !decisive,
+    scoreFly: decisive && impact && points !== '',
+    scorePop: decisive && elapsed >= timing.impactMs + SCORE_POP_DELAY_MS,
     tokens,
   };
 }
@@ -342,7 +426,7 @@ export function getArmedTokens(state: MatchState): ArmedTokenView[] {
   return tokens;
 }
 
-/** Armband/plaque armed action: ignores a token that is currently shattering away. */
+/** Plaque armed action: ignores a token that is currently shattering away. */
 export function armedForPlaque(tokens: readonly ArmedTokenView[], player: 0 | 1): Action | null {
   const found = tokens.find((t) => t.player === player && t.phase !== 'shatter');
   return found ? found.action : null;

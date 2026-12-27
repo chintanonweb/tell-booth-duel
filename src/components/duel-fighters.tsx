@@ -3,10 +3,12 @@ import type { Action } from '../game/types';
 import {
   faceForPose,
   fighterAt,
+  poseForAction,
   type ArmedTokenView,
   type FighterFace,
   type FighterPose,
   type FighterSide,
+  type FighterStance,
 } from '../game/duel-presentation';
 import { cn } from '../lib/misc';
 
@@ -115,20 +117,33 @@ export function TellToken({ token }: { token: ArmedTokenView }) {
 /*                                 Move props                                 */
 /* -------------------------------------------------------------------------- */
 
-function StrikeProp() {
+/** Jagged crack drawn across a knocked-away prop: paper-colored gap plus an ink fracture line. */
+function Crack({ d, transform }: { d: string; transform?: string }) {
   return (
-    <g className="pd-prop pd-prop--strike" data-prop="STRIKE">
-      <rect x="268" y="152" width="112" height="112" rx="26" fill="#10284A" opacity=".22" transform="rotate(14 324 208)" />
-      <rect x="262" y="142" width="112" height="112" rx="26" fill="#FFB020" stroke="#10284A" strokeWidth="10" transform="rotate(14 318 198)" />
-      <path d="M286 168 L306 196" stroke="#FFF3D0" strokeWidth="7" strokeLinecap="round" opacity=".7" transform="rotate(14 318 198)" />
-      <Glyph action="STRIKE" color="#10284A" x={282} y={162} width={72} height={72} />
+    <g className="pd-prop__crack" fill="none" strokeLinecap="round" strokeLinejoin="round" transform={transform}>
+      <path d={d} stroke="#FFF8E8" strokeWidth="16" />
+      <path d={d} stroke="#10284A" strokeWidth="6" />
     </g>
   );
 }
 
-function ChargeProp() {
+function StrikePropArt({ knocked = false }: { knocked?: boolean }) {
   return (
-    <g className="pd-prop pd-prop--charge" data-prop="CHARGE">
+    <>
+      <rect x="268" y="152" width="112" height="112" rx="26" fill="#10284A" opacity=".22" transform="rotate(14 324 208)" />
+      <rect x="262" y="142" width="112" height="112" rx="26" fill="#FFB020" stroke="#10284A" strokeWidth="10" transform="rotate(14 318 198)" />
+      <path d="M286 168 L306 196" stroke="#FFF3D0" strokeWidth="7" strokeLinecap="round" opacity=".7" transform="rotate(14 318 198)" />
+      <Glyph action="STRIKE" color="#10284A" x={282} y={162} width={72} height={72} />
+      {knocked ? (
+        <Crack d="M320 138 L304 170 L326 190 L304 214 L324 240 L314 264" transform="rotate(14 318 198)" />
+      ) : null}
+    </>
+  );
+}
+
+function ChargePropArt({ knocked = false }: { knocked?: boolean }) {
+  return (
+    <>
       <circle cx="329" cy="209" r="60" fill="#10284A" opacity=".2" />
       <circle cx="322" cy="202" r="58" fill="#7C5CFF" stroke="#10284A" strokeWidth="10" />
       <circle cx="322" cy="202" r="41" fill="none" stroke="#FFFDF6" strokeWidth="5" strokeDasharray="9 13" strokeLinecap="round" opacity=".6" />
@@ -139,26 +154,60 @@ function ChargeProp() {
         <circle cx="382" cy="246" r="5" />
         <circle cx="272" cy="150" r="5" />
       </g>
-    </g>
+      {knocked ? <Crack d="M318 136 L302 166 L328 190 L304 214 L326 240 L316 270" /> : null}
+    </>
   );
 }
 
-function GuardProp() {
+function GuardPropArt({ knocked = false }: { knocked?: boolean }) {
   return (
-    <g className="pd-prop pd-prop--guard" data-prop="GUARD">
+    <>
       <circle cx="324" cy="214" r="64" fill="#10284A" opacity=".2" />
       <circle cx="317" cy="207" r="62" fill="#16A66A" stroke="#10284A" strokeWidth="10" />
       <circle cx="317" cy="207" r="46" fill="#FFFDF6" fillOpacity=".14" stroke="#FFFDF6" strokeOpacity=".55" strokeWidth="5" />
       <Glyph action="GUARD" color="#FFFDF6" x={274} y={164} width={86} height={86} />
-    </g>
+      {knocked ? <Crack d="M316 136 L300 168 L328 192 L304 216 L324 244 L316 276" /> : null}
+    </>
   );
 }
 
 function MoveProp({ pose }: { pose: FighterPose }) {
-  if (pose === 'strike') return <StrikeProp />;
-  if (pose === 'charge') return <ChargeProp />;
-  if (pose === 'guard') return <GuardProp />;
+  if (pose === 'strike') {
+    return (
+      <g className="pd-prop pd-prop--strike" data-prop="STRIKE">
+        <StrikePropArt />
+      </g>
+    );
+  }
+  if (pose === 'charge') {
+    return (
+      <g className="pd-prop pd-prop--charge" data-prop="CHARGE">
+        <ChargePropArt />
+      </g>
+    );
+  }
+  if (pose === 'guard') {
+    return (
+      <g className="pd-prop pd-prop--guard" data-prop="GUARD">
+        <GuardPropArt />
+      </g>
+    );
+  }
   return null;
+}
+
+/** The played move after the freeze: cracked and knocked away from the character. */
+function KnockedProp({ action }: { action: Action }) {
+  const pose = poseForAction(action);
+  return (
+    <g
+      className={cn('pd-prop', 'pd-prop--knocked', `pd-prop--${action.toLowerCase()}`)}
+      data-prop={action}
+      data-knocked="true"
+    >
+      {pose === 'strike' ? <StrikePropArt knocked /> : pose === 'charge' ? <ChargePropArt knocked /> : <GuardPropArt knocked />}
+    </g>
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -223,14 +272,31 @@ function NimbusFace({ face }: { face: FighterFace }) {
     );
   }
   if (face === 'dizzy') {
+    // Round loser only: big eye whites with bold, legible spirals (never X eyes).
     return (
       <g className="pd-face">
         {cheeks}
-        <circle cx="164" cy="248" r="23" fill="#FFFDF4" stroke="#10284A" strokeWidth="7" />
-        <circle cx="236" cy="248" r="23" fill="#FFFDF4" stroke="#10284A" strokeWidth="7" />
-        <path d={spiralPath(164, 248)} fill="none" stroke="#10284A" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d={spiralPath(236, 248)} fill="none" stroke="#10284A" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M180 292q9-11 18 0t18 0" fill="none" stroke="#10284A" strokeWidth="8" strokeLinecap="round" />
+        <circle cx="162" cy="248" r="26" fill="#FFFDF4" stroke="#10284A" strokeWidth="8" />
+        <circle cx="238" cy="248" r="26" fill="#FFFDF4" stroke="#10284A" strokeWidth="8" />
+        <path d={spiralPath(162, 248, 2.4, 19.5, 1.85)} fill="none" stroke="#10284A" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={spiralPath(238, 248, 2.4, 19.5, 1.85)} fill="none" stroke="#10284A" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M180 294q9-11 18 0t18 0" fill="none" stroke="#10284A" strokeWidth="8" strokeLinecap="round" />
+      </g>
+    );
+  }
+  if (face === 'surprised') {
+    // Clash bounce-back: wide eyes, raised brows and a small round mouth.
+    return (
+      <g className="pd-face">
+        {cheeks}
+        <circle cx="162" cy="250" r="24" fill="#FFFDF4" stroke="#10284A" strokeWidth="8" />
+        <circle cx="238" cy="250" r="24" fill="#FFFDF4" stroke="#10284A" strokeWidth="8" />
+        <circle cx="158" cy="252" r="6.2" fill="#10284A" />
+        <circle cx="242" cy="252" r="6.2" fill="#10284A" />
+        <circle cx="156" cy="249" r="2.2" fill="#fff" />
+        <circle cx="240" cy="249" r="2.2" fill="#fff" />
+        <path d="M136 212q22-15 48-7M216 205q26-8 48 7" fill="none" stroke="#10284A" strokeWidth="8" strokeLinecap="round" />
+        <ellipse cx="200" cy="296" rx="11" ry="13" fill="#10284A" />
       </g>
     );
   }
@@ -254,7 +320,7 @@ function NimbusFace({ face }: { face: FighterFace }) {
   );
 }
 
-function NimbusArt({ pose, face }: { pose: FighterPose; face: FighterFace }) {
+function NimbusArt({ pose, face, knockedAction }: { pose: FighterPose; face: FighterFace; knockedAction?: Action | null }) {
   return (
     <svg className="pd-fighter__svg pd-nimbus" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
       <defs>
@@ -312,7 +378,11 @@ function NimbusArt({ pose, face }: { pose: FighterPose; face: FighterFace }) {
         <circle cx="366" cy="308" r="18" fill="#9BE9FF" stroke="#10284A" strokeWidth="9" />
       </g>
 
-      <MoveProp pose={pose} />
+      {pose === 'strike' || pose === 'charge' || pose === 'guard' ? (
+        <MoveProp pose={pose} />
+      ) : knockedAction ? (
+        <KnockedProp action={knockedAction} />
+      ) : null}
     </svg>
   );
 }
@@ -352,6 +422,8 @@ function EmberMuzzle({ face }: { face: FighterFace }) {
     );
   } else if (face === 'dizzy') {
     mouth = <path d="M186 260q8-8 16 0t16 0" fill="none" stroke="#10284A" strokeWidth="7" strokeLinecap="round" />;
+  } else if (face === 'surprised') {
+    mouth = <ellipse cx="202" cy="259" rx="9" ry="10" fill="#10284A" />;
   } else if (face === 'happy') {
     mouth = (
       <>
@@ -403,14 +475,31 @@ function EmberFace({ face }: { face: FighterFace }) {
     );
   }
   if (face === 'dizzy') {
+    // Round loser only: bigger eye whites with bold, legible spirals (never pupils, never X eyes).
     return (
       <g className="pd-face">
         {cheeks}
         {muzzle}
-        <circle cx="172" cy="206" r="22" fill="#FFFDF4" stroke="#10284A" strokeWidth="7" />
-        <circle cx="232" cy="206" r="22" fill="#FFFDF4" stroke="#10284A" strokeWidth="7" />
-        <path d={spiralPath(172, 206)} fill="none" stroke="#10284A" strokeWidth="5.6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d={spiralPath(232, 206)} fill="none" stroke="#10284A" strokeWidth="5.6" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="170" cy="206" r="25" fill="#FFFDF4" stroke="#10284A" strokeWidth="7.5" />
+        <circle cx="234" cy="206" r="25" fill="#FFFDF4" stroke="#10284A" strokeWidth="7.5" />
+        <path d={spiralPath(170, 206, 2.4, 18.5, 1.85)} fill="none" stroke="#10284A" strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={spiralPath(234, 206, 2.4, 18.5, 1.85)} fill="none" stroke="#10284A" strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    );
+  }
+  if (face === 'surprised') {
+    // Clash bounce-back: wide eyes, raised brows and a small round mouth.
+    return (
+      <g className="pd-face">
+        {cheeks}
+        {muzzle}
+        <circle cx="170" cy="204" r="23" fill="#FFFDF4" stroke="#10284A" strokeWidth="7" />
+        <circle cx="234" cy="204" r="23" fill="#FFFDF4" stroke="#10284A" strokeWidth="7" />
+        <circle cx="174" cy="206" r="6.2" fill="#10284A" />
+        <circle cx="230" cy="206" r="6.2" fill="#10284A" />
+        <circle cx="172" cy="203" r="2.2" fill="#fff" />
+        <circle cx="228" cy="203" r="2.2" fill="#fff" />
+        <path d="M146 172q20-12 40-6M218 166q22-6 40 6" fill="none" stroke="#10284A" strokeWidth="7.5" strokeLinecap="round" />
       </g>
     );
   }
@@ -433,7 +522,7 @@ function EmberFace({ face }: { face: FighterFace }) {
   );
 }
 
-function EmberArt({ pose, face }: { pose: FighterPose; face: FighterFace }) {
+function EmberArt({ pose, face, knockedAction }: { pose: FighterPose; face: FighterFace; knockedAction?: Action | null }) {
   return (
     <svg className="pd-fighter__svg pd-ember" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
       <defs>
@@ -493,7 +582,11 @@ function EmberArt({ pose, face }: { pose: FighterPose; face: FighterFace }) {
           <circle cx="324" cy="292" r="17" fill="#FFB08A" stroke="#10284A" strokeWidth="8" />
         </g>
 
+        {pose === 'strike' || pose === 'charge' || pose === 'guard' ? (
         <MoveProp pose={pose} />
+      ) : knockedAction ? (
+        <KnockedProp action={knockedAction} />
+      ) : null}
       </g>
     </svg>
   );
@@ -506,8 +599,10 @@ function EmberArt({ pose, face }: { pose: FighterPose; face: FighterFace }) {
 export interface FighterProps {
   side: FighterSide;
   pose: FighterPose;
-  /** Only used for strike/charge/guard: windup pulls back, impact lunges toward the rival. */
-  stance?: 'windup' | 'impact' | null;
+  /** Body stance while in a move pose: windup, lunge, brace or press. */
+  stance?: FighterStance | null;
+  /** The played move cracked/knocked away after the freeze (round loser or clash bounce). */
+  knockedAction?: Action | null;
   tokens?: ArmedTokenView[];
   className?: string;
   testId?: string;
@@ -527,6 +622,8 @@ function defaultLabel(name: string, pose: FighterPose): string {
       return `${name} plays ${pose.toUpperCase()}`;
     case 'hit':
       return `${name} is hit and dizzy`;
+    case 'bump':
+      return `${name} bounces back, surprised`;
     case 'win':
       return `${name} is celebrating`;
     case 'lost':
@@ -539,7 +636,7 @@ function defaultLabel(name: string, pose: FighterPose): string {
  * both facing the center. The same DOM is rendered for every hidden pick; only `pose` changes when
  * the engine publicly locks or reveals.
  */
-export function Fighter({ side, pose, stance = null, tokens, className, testId, label }: FighterProps) {
+export function Fighter({ side, pose, stance = null, knockedAction = null, tokens, className, testId, label }: FighterProps) {
   const identity = fighterAt(side === 'p1' ? 0 : 1);
   const face = faceForPose(pose);
   const aria = label ?? defaultLabel(identity.name, pose);
@@ -554,7 +651,11 @@ export function Fighter({ side, pose, stance = null, tokens, className, testId, 
       <div className="pd-fighter__move">
         <div className="pd-fighter__wobble">
           <div className="pd-fighter__art" role="img" aria-label={aria}>
-            {identity.id === 'nimbus' ? <NimbusArt pose={pose} face={face} /> : <EmberArt pose={pose} face={face} />}
+            {identity.id === 'nimbus' ? (
+              <NimbusArt pose={pose} face={face} knockedAction={knockedAction} />
+            ) : (
+              <EmberArt pose={pose} face={face} knockedAction={knockedAction} />
+            )}
           </div>
         </div>
         {tokens?.map((token) => (
