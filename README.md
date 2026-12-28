@@ -23,9 +23,9 @@ A 45-second, two-player mind game for a Cloud9 booth — legible from ten feet a
 | **Cycle** | STRIKE beats CHARGE · CHARGE beats GUARD · GUARD beats STRIKE · same move = CLASH (no points). |
 | **The TELL rule** | Your winning move is armed as a **TELL** for the next round. If you repeat it, that round is worth **2 points** to whoever wins it: land the repeat for a **TELL +2**, or catch it for a **READ +2**. Switch moves and it is a normal +1. |
 | **Match** | First to 5 points, 45-second cap (30/45/60 in Ops). The round in progress always finishes; a tie at the cap goes to sudden-death rounds. A typical duel ends in about a minute including the final round. |
-| **Solo** | **The Ladder:** beat Rookie (first to 2), Analyst (first to 3), then **The House** (first to 4). Lose to Rookie on the first try and you get one rematch, so nobody is out after two rounds. The House studies your patterns during the run, plays the counter, and reports the strongest tell the data can support (or says there is not enough yet). |
+| **Solo** | **The Ladder:** beat Rookie (first to 2), Analyst (first to 3), then **The House** (first to 4). Rookie, Analyst and The House each have their own look (color + cap, glasses or top hat). Lose to Rookie on the first try or draw any stage and you get one rematch; a second draw ends the run with honest draw wording. The House studies your patterns during the run, plays the counter, and reports the strongest tell the data can support (or says there is not enough yet). |
 | **The Crown** | King-of-the-hill champion: the latest duel winner holds the Crown and extends their reign with every consecutive win. |
-| **Booth OS** | A second-monitor **live board** (`?screen=board`) and a PIN-gated **Ops console** (`?screen=ops`). Everything works offline after the first load. |
+| **Booth OS** | A second-monitor **live board** (`?screen=board`) that shows the real fight stage during a match, and a PIN-gated **Ops console** (`?screen=ops`). After 8 s idle the attract screen starts a self-playing demo match behind the title (never saved or broadcast); any input takes over. Everything works offline after the first load. |
 
 ### Screens
 
@@ -64,6 +64,8 @@ More in [`docs/screenshots/`](docs/screenshots).
 | **The Ladder** | Controller 1: `A`/`B`/`X` as above, or keys `A`/`J`/`1` Strike · `S`/`K`/`2` Charge · `D`/`L`/`3` Guard | bot picks itself (after a human-like pause) | tap the three tiles |
 
 `Esc` leaves a match and returns to the mode menu. `Space` on the attract screen opens the mode menu. Nothing on screen reveals a pick until both players are locked and the reveal plays: a controller press gives no pick-specific sound, highlight or animation — the plaque only changes to **LOCKED**. Controllers are assigned in plug-in order (P1 takes the lowest-index pad, P2 the next); disconnect and reconnect are handled live during a match.
+
+Controllers also drive the whole loop with no keyboard or touch: any face button on attract opens Mode; in Mode `A` picks Duel, `B` picks Ladder and `X` goes back; any face button skips the winner celebration; on the initials panel the D-pad picks a slot and changes letters (`X` clears), `A` saves + rematches and `B` saves + returns to Mode. Staff links (Board / Ops) live on the Mode screen; the `B` and `O` shortcuts still work from attract and mode.
 
 ---
 
@@ -131,9 +133,9 @@ More detail: [METHODOLOGY.md](METHODOLOGY.md).
 ## Testing
 
 ```bash
-npm test              # 258 unit + component tests
+npm test              # 280 unit + component tests
 npm run test:coverage # domain coverage report (thresholds enforced)
-npm run test:e2e      # 11 Playwright tests against the production preview
+npm run test:e2e      # 13 Playwright tests against the production preview
 npm run sim           # reproducible bot/policy balance simulation
 ```
 

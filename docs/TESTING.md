@@ -16,28 +16,31 @@ npm run sim
 
 ---
 
-## 1. Unit and component tests — 258 passing
+## 1. Unit and component tests — 280 passing
 
 | File | Tests | What it proves |
 |---|---:|---|
 | `src/game/rules.test.ts` | 17 | Dominance cycle with the three verbs (`STRIKE interrupts CHARGE`, `CHARGE breaks GUARD`, `GUARD blocks STRIKE`), counter/prey helpers, index helpers, key mappings for P1/P2/solo, outcome copy, no old “beats” wording in player-facing copy. |
-| `src/game/engine.test.ts` | 34 | Config clamping; choose windows by round (round 1: 8 s, round 2: 3.5 s, round 3 onward: 2.5 s, custom/repeating schedules, auto-fill at each window); selection privacy; changing your mind; lock beat; auto-fill with previous action or GUARD; TELL +2, READ +2, CLASH clearing armed, switch-move +1; early target end; leader at the time cap; tied cap → sudden death; decisive sudden-death round; 3-clash draw; determinism; ended idempotence; negative/NaN dt safety. |
-| `src/game/bots.test.ts` | 20 | Seeded RNG; bot factory; Rookie legality/delay/win-rate bounds; Analyst counters armed/last moves; House prior, no look-ahead, adaptation, call accuracy; tell analyzer thresholds; no invalid tells from simulated matches. |
-| `src/game/ladder.test.ts` | 11 | Three stages Rookie 2 / Analyst 3 / The House 4, caps, config builder with the shared choose schedule (8000/3500/2500), stage errors, run summary, and the Rookie rematch rules (`nextLadderStep`: one retry after a first loss to Rookie; none for Analyst/House or a second Rookie loss). |
+| `src/game/engine.test.ts` | 35 | Config clamping; choose windows by round (round 1: 8 s, round 2: 3.5 s, round 3 onward: 2.5 s, custom/repeating schedules, auto-fill at each window); selection privacy; changing your mind; lock beat; auto-fill with previous action or GUARD; TELL +2, READ +2, CLASH clearing armed, switch-move +1; early target end; leader at the time cap; tied cap → sudden death; decisive sudden-death round; 3-clash draw; determinism; ended idempotence; negative/NaN dt safety. |
+| `src/game/bots.test.ts` | 23 | Seeded RNG; bot factory; Rookie legality/delay/win-rate bounds; Analyst counters armed/last moves; House prior, no look-ahead, adaptation, call accuracy; tell analyzer thresholds; no invalid tells from simulated matches. |
+| `src/game/ladder.test.ts` | 13 | Three stages Rookie 2 / Analyst 3 / The House 4, caps, config builder with the shared choose schedule (8000/3500/2500), stage errors, run summary, and the Rookie rematch rules (`nextLadderStep`: one retry after a first loss to Rookie; none for Analyst/House or a second Rookie loss). |
 | `src/game/duel-presentation.test.ts` | 57 | Pure reveal planner: pose/face/stance timeline (windup → contact lunge → hit-stop → knockback/knocked prop → win pose + new TELL), READ/TELL/WIN/CLASH timings, losing move retained through the freeze, clash `bump`/`surprised` (never dizzy), `faceForPose` X-eyes-only-for-`lost`, armed-token shatter/land/new handoff, score-fly and score-pop boundaries, announcements and labels. |
-| `src/game/gamepad.test.ts` | 14 | Standard face-button mapping (A=STRIKE, B=CHARGE, X=GUARD), seat assignment (P1 lowest pad, P2 next), connect/disconnect/reconnect mid-match, spare-pad seating, held-button baselines on first sight/reconnect, press edges, `navigator.getGamepads` adapter fallbacks. |
+| `src/game/gamepad.test.ts` | 15 | Standard face-button mapping (A=STRIKE, B=CHARGE, X=GUARD), seat assignment (P1 lowest pad, P2 next), connect/disconnect/reconnect mid-match, spare-pad seating, held-button baselines on first sight/reconnect, press edges, `navigator.getGamepads` adapter fallbacks. |
 | `src/hooks/useGamepads.test.tsx` | 8 | Frame polling and hot-plug events, connected status + ids, press edges while enabled, no buffered presses across disabled→enabled, callback refresh without restarting the loop, missing API safety, cleanup on unmount. |
 | `src/analytics/leaderboards.test.ts` | 10 | Duelist ranking, both players counted, same-initials edge, draws/ladders/day filters, blank names; Ladder best-run sorting; Ops stats, unique players, average duel time, peak hour; recent matches; formatting. |
-| `src/store/booth.test.ts` | 16 | Sanitizers, settings normalisation, date/duration formatting; crown create/extend/change/corruption; queue add/dedupe/cap/remove; duel/ladder record builders; CSV escaping and formula-injection neutralization; memory store CRUD; real IndexedDB CRUD under `fake-indexeddb`; memory fallback. |
-| `src/live/bus.test.ts` | 5 | `buildLiveMatch` never includes unrevealed choices (choose, locked), only after reveal; scores/timers/stage info; sudden death timer; message validation; storage-event fallback; duplicate ids dropped; unsubscribe. |
+| `src/store/booth.test.ts` | 20 | Sanitizers, settings normalization, date/duration formatting; crown create/extend/change/corruption; queue add/dedupe/cap/remove; duel/ladder record builders; CSV escaping and formula-injection neutralization; memory store CRUD; real IndexedDB CRUD under `fake-indexeddb`; memory fallback. |
+| `src/live/bus.test.ts` | 6 | `buildLiveMatch` never includes unrevealed choices (choose, locked), only after reveal; scores/timers/stage info; sudden death timer; message validation; storage-event fallback; duplicate ids dropped; unsubscribe. |
 | `src/components/ui.test.tsx` | 15 | Accessible score pips, TELL badge, old panel states; ActionPad pointer + keyboard paths; legacy Arena choose/locked/reveal/READ/CLASH rendering; RulesStrip a11y name; RulesModal dialog focus/Escape/backdrop; AttractScreen Crown/top-duelist/vacant states and callbacks; ModeScreen callbacks and 25 s idle auto-return with activity reset. |
-| `src/components/duel-paper.test.tsx` | 51 | Paper Sky UI: two-part READ/TELL banners (no points, no +2), compact WIN ribbon, CLASH banner; plaques, pulse and status pills; pads and SoloPad pointer/keyboard/disabled behaviour; DuelBand pre-impact LOCKED IN panel then banner at impact; rendered freeze/release/settle choreography for both seats; clash surprised bounce; `Fighter` props/knocked props/fx; `ScoreFly`; `Plaque` pulse; `MatchCelebration` (P1/P2/draw null); `MatchEnd` 1500 ms gate with key/pointer/Escape skip, repeat-key ignore, and listener cleanup after the celebration. |
+| `src/game/demo.test.ts` | 3 | Self-playing attract demo: waits 8 s before starting, plays real rounds through choose, lock and reveal, restarts a fresh match without touching storage, deterministic per seed. |
+| `src/game/initials.test.ts` | 4 | Controller initials picker: string-to-slot mapping, cycling up and down with wrap, editing or clearing only the selected slot. |
+| `src/components/duel-skins.test.tsx` | 3 | Each Ladder bot has its own marker and exactly one accessory, kept across poses; the human Ember and Nimbus have none. |
+| `src/components/duel-paper.test.tsx` | 51 | Paper Sky UI: two-part READ/TELL banners (no points, no +2), compact WIN ribbon, CLASH banner; plaques, pulse and status pills; pads and SoloPad pointer/keyboard/disabled behavior; DuelBand pre-impact LOCKED IN panel then banner at impact; rendered freeze/release/settle choreography for both seats; clash surprised bounce; `Fighter` props/knocked props/fx; `ScoreFly`; `Plaque` pulse; `MatchCelebration` (P1/P2/draw null); `MatchEnd` 1500 ms gate with key/pointer/Escape skip, repeat-key ignore, and listener cleanup after the celebration. |
 
 **Coverage (domain modules: `src/game`, `src/analytics`, `src/store`, `src/live`):**
 
 | Statements | Branches | Functions | Lines |
 |---:|---:|---:|---:|
-| 93.55% | 89.84% | 91.27% | 94.56% |
+| 94.49% | 90.09% | 93.12% | 95.44% |
 
 Thresholds enforced in `vitest.config.ts`: lines ≥ 80, statements ≥ 80, functions ≥ 80, branches ≥ 75.
 
@@ -45,7 +48,7 @@ Thresholds enforced in `vitest.config.ts`: lines ≥ 80, statements ≥ 80, func
 
 ---
 
-## 2. End-to-end tests — 11 passing against the production build
+## 2. End-to-end tests — 13 passing against the production build
 
 Command: `npm run test:e2e` (Playwright starts `npm run preview` at `http://localhost:4173/tell-booth-duel/`; fresh browser context per test, single worker).
 
@@ -60,10 +63,12 @@ Command: `npm run test:e2e` (Playwright starts `npm run preview` at `http://loca
 | 7 | Tablet + touch | 1024×768 with touch: no horizontal overflow on attract/mode/duel; tapping P1 GUARD and P2 STRIKE produces a reveal callout; tapping exit; tapping into the Ladder and back. |
 | 8 | Paper Sky duel polish | Clash bounce uses surprised faces (never dizzy); `NIMBUS +1` / `TELL!` without a `+2` in the banner; `score-fly` (`+1`/`+2` in the winner class); plaque pulse; losing prop knocked after freeze; READ banner has exactly `READ!` + `GUARD blocks STRIKE`; losing round face is dizzy, not X; final celebration `NIMBUS WINS` with key skip to initials panel; X eyes only on the final loser. |
 | 9 | Two controllers (mocked `navigator.getGamepads`) | Two mocked pads play a full duel through pad presses only (P1 GUARD, P2 STRIKE ×3 → 5–0); seat dots show connected; a mid-match P2 disconnect flips the P2 dot off while P1 still locks; reconnect restores P2 and the pick reveals; no hidden move appears in the arena before lock. |
-| 10 | Offline PWA | Service worker ready and controlling; network disabled; reload still renders attract, starts a Duel, completes a round offline. |
-| 11 | Booth auto-reset | First idle result saves with defaults `P1`/`P2` and returns to attract (`P1 · REIGN ×1`); a second match with an existing Crown also auto-saves after 15 s (`P1 · REIGN ×2`); idle on mode select for 25 s returns to attract. |
+| 10 | Controllers run the whole loop | Mocked pads only, with no keyboard, mouse or touch: attract → mode → Duel → initials picker → save → rematch → menu → back to attract (`REIGN ×2`). |
+| 11 | Self-playing attract demo | Starts after about 8 s idle and plays a real reveal; the board stays idle and empty; any key wakes attract without opening Mode; Ops shows zero saved matches and a vacant Crown. |
+| 12 | Offline PWA | Service worker ready and controlling; network disabled; reload still renders attract, starts a Duel, completes a round offline. |
+| 13 | Booth auto-reset | First idle result saves with defaults `P1`/`P2` and returns to attract (`P1 · REIGN ×1`); a second match with an existing Crown also auto-saves after 15 s (`P1 · REIGN ×2`); idle on mode select for 25 s returns to attract. |
 
-The suite takes about 3.2 minutes on the build machine (auto-reset alone waits through two 15 s saves and a 25 s mode idle). Screenshots written during tests go to `test-results/shots/` (git-ignored).
+The suite takes about 4 minutes on the build machine (auto-reset alone waits through two 15 s saves and a 25 s mode idle). Screenshots written during tests go to `test-results/shots/` (git-ignored).
 
 **Bugs caught by these tests during development** (fixed): preview base mismatch causing a blank production page; `maxLength={3}` truncating sanitized initials; stale CSS variable names making tiles invisible; a privacy assertion that matched the static rules strip; the identity-churn bug that reset the Crown auto-save timer (fixed with identity-preserving snapshot updates plus `crownRef`); and in the polish pass, the celebration's capture-phase skip listeners lingering after the timer and swallowing Enter/Escape/typing on the initials panel (fixed by re-running the effect on `celebrating` and pinned by unit + E2E tests).
 
