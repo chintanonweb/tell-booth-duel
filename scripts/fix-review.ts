@@ -99,9 +99,14 @@ async function playLadder(page: Page, options: LadderOptions = {}): Promise<{ cl
       const stage = title.includes('HOUSE') ? 'HOUSE' : title.includes('ANALYST') ? 'ANALYST' : 'ROOKIE';
       if (stage === 'HOUSE') reachedHouse = true;
       // Notify once per intro mount (we mark the element itself).
-      const marked = await page.locator(T.ladderIntro).getAttribute('data-seen');
-      if (!marked) {
-        await page.locator(T.ladderIntro).evaluate((el) => el.setAttribute('data-seen', '1'));
+      // Check and mark in one step: the card can unmount between two separate calls.
+      const firstSight = await page.locator(T.ladderIntro).evaluateAll((els) => {
+        const el = els[0];
+        if (!el || el.hasAttribute('data-seen')) return false;
+        el.setAttribute('data-seen', '1');
+        return true;
+      });
+      if (firstSight) {
         if (options.onIntro) {
           await page.waitForTimeout(240);
           await options.onIntro(stage, page);
