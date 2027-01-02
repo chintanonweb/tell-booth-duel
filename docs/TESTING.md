@@ -89,15 +89,13 @@ The suite takes about 4 minutes on the build machine (auto-reset alone waits thr
 
 ## 4. JetBrains WebStorm inspections
 
-Headless inspections run over the whole repository with `.idea/inspectionProfiles/TELL_Strict.xml`. See [`docs/JETBRAINS.md`](JETBRAINS.md) for counts and per-finding disposition, and `docs/jetbrains/reports/` for raw JSON. These reports predate the Task 1–3 upgrade and were not re-run for it; Task 4 and the soak test are reserved for the owner in WebStorm + JetBrains Air.
+Headless inspections run over the whole repository with `.idea/inspectionProfiles/TELL_Strict.xml`. See [`docs/JETBRAINS.md`](JETBRAINS.md) for counts and per-finding disposition, and `docs/jetbrains/reports/` for raw JSON. These reports predate the current visual redesign and have not been re-run since.
 
 ---
 
 ## 5. Manual / visual verification
 
-- Current Paper Sky review captures: [`docs/screen-review/`](../../docs/screen-review/) — Attract, Mode, Duel (intro/choose/READ/celebration/result), Ladder (intro/choose/reveal/summary), Board (idle / live choosing / live reveal), Ops (PIN gate / dashboard) at **1440×900 and 1024×768**, produced from the real production preview by `scripts/screen-review.ts`. Includes `ladder-1440x900.mp4` (one real-speed Ladder run, 53.5 s).
-- Duel-focused frozen frames and the full-duel recording live in [`docs/duel-review/`](../../docs/duel-review/) (outside the repo), produced by `scripts/duel-review.ts`.
-- `docs/screenshots/` in the repo still holds the earlier dark-build captures; those are refreshed with the other README deliverables at Task 7.
+- Current screenshots of every screen are in [`docs/screenshots/`](screenshots/), captured from the production preview with `npm run shots` at 1440×900, plus two at 1024×768.
 - Attract, Mode, Ladder summary and Board were checked for scroll fit at 1440×900 / 1024×768; Board and Ops scroll vertically on smaller viewports by design. Layout overflow at tablet size is asserted in E2E; review runs reported **0 console/page errors**.
 - Fonts, icons, the SVG cast (Nimbus and Ember), reveal choreography, the celebration, and synthesized sounds were visually/audibly checked in Chromium.
 
@@ -107,9 +105,9 @@ Headless inspections run over the whole repository with `.idea/inspectionProfile
 
 - **No real booth trial** and no human-factors study; fun, legibility and throughput are design arguments plus simulation/automation, not measured event outcomes.
 - **Physical controllers:** two-controller support is covered by mocked `navigator.getGamepads` tests (unit, hook and a full-duel E2E). No physical gamepad hardware was available in this environment; the owner should confirm the booth pads in the playtest.
-- **No Safari/Firefox automated run yet** (Task 6): the app relies on standard APIs (IndexedDB, BroadcastChannel with localStorage fallback, service worker, Web Audio, Gamepad API, CSS `:has()` with graceful fallbacks) but browser coverage here is Chromium only.
+- **No Safari/Firefox automated run yet**: the app relies on standard APIs (IndexedDB, BroadcastChannel with localStorage fallback, service worker, Web Audio, Gamepad API, CSS `:has()` with graceful fallbacks) but browser coverage here is Chromium only.
 - **No screen-reader session** with NVDA/VoiceOver; accessible names, live regions and keyboard paths are covered by Testing Library assertions and visible focus styles, not a manual AT audit.
-- **No long-soak test** of thousands of matches yet (Task 6, owner + JetBrains Air); IndexedDB queries are small-scale, fine for a booth day but not benchmarked at extreme volume.
+- **No long-soak test** of thousands of matches yet; IndexedDB queries are small-scale, fine for a booth day but not benchmarked at extreme volume.
 - **Ladder outcome is stochastic by design**, so E2E asserts the flow, retry path and report rather than a fixed run result; unit, component and simulation tests cover scoring, the Rookie retry decision and bot adaptation deterministically.
 - **GRID data:** none is used or bundled; no data-license tests apply.
 - **External services:** none at runtime; no API keys or accounts exist to test.
